@@ -1,10 +1,11 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarCheck,
   ChartPie,
   PiggyBank,
+  Plus,
   ReceiptText,
   Settings,
   type LucideIcon,
@@ -13,10 +14,14 @@ import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
+import { EntrySheetProvider, useEntrySheet } from "@/components/entry-sheet";
+import { SyncStatus } from "@/components/sync";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ApiError, meQuery } from "@/lib/api";
-import { reloadTo } from "@/lib/navigation";
+import { useHydrated } from "@/hooks/use-hydrated";
+import { ApiError } from "@/lib/api";
+import { categoriesQuery, meQuery } from "@/lib/queries";
+import { switchSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 const NAV: { href: string; label: string; icon: LucideIcon }[] = [
@@ -30,6 +35,7 @@ const NAV: { href: string; label: string; icon: LucideIcon }[] = [
 /** Tab bar at the bottom on phones, sidebar from tablet width up. */
 function Nav() {
   const pathname = usePathname();
+  const showEntry = useEntrySheet();
   return (
     <nav
       aria-label="Main"
@@ -38,6 +44,15 @@ function Nav() {
       <p className="mb-6 hidden px-3 text-lg font-semibold tracking-tight md:block">
         Budget Planner
       </p>
+      {/* First in tab order; floats above the bar on phones. */}
+      <Button
+        size="lg"
+        onClick={() => showEntry()}
+        className="absolute right-4 bottom-[calc(100%+1rem)] h-14 rounded-full px-6 text-base shadow-lg shadow-primary/25 md:static md:mb-4 md:h-11 md:w-full md:rounded-xl md:shadow-none"
+      >
+        <Plus className="size-5" aria-hidden />
+        Add
+      </Button>
       <ul className="flex md:flex-col md:gap-1">
         {NAV.map(({ href, label, icon: Icon }) => {
           const active = pathname === href;
@@ -70,12 +85,28 @@ function Nav() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { data: user, error, refetch, isFetching } = useQuery(meQuery);
+  const client = useQueryClient();
+  const me = useQuery(meQuery);
+  const { refetch, isFetching } = me;
+  // Saved data can arrive before React has taken over the server's HTML, which shows the
+  // skeleton. Rendering anything else at that point can freeze the page, so wait.
+  const hydrated = useHydrated();
+  const user = hydrated ? me.data : undefined;
+  const error = hydrated ? me.error : null;
+  // Loaded up front, so adding an entry works if the connection drops later.
+  useQuery({ ...categoriesQuery, enabled: !!user });
   const signedOut = error instanceof ApiError && error.status === 401;
 
   useEffect(() => {
-    if (signedOut) reloadTo("/login");
-  }, [signedOut]);
+    if (signedOut) void switchSession(client, "/login");
+  }, [client, signedOut]);
+
+  const userId = user?.id;
+  useEffect(() => {
+    // Save the pages for opening without a connection.
+    if (!userId || process.env.NODE_ENV !== "production" || !navigator.serviceWorker) return;
+    void navigator.serviceWorker.ready.then(({ active }) => active?.postMessage("save-pages"));
+  }, [userId]);
 
   let content = children;
   if (signedOut || (!user && !error)) {
@@ -100,9 +131,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="isolate md:flex">
-      <Nav />
-      <div className="min-w-0 flex-1">{content}</div>
-    </div>
+    <EntrySheetProvider>
+      <div className="isolate md:flex">
+        <Nav />
+        <div className="min-w-0 flex-1">
+          {user && <SyncStatus />}
+          {content}
+        </div>
+      </div>
+    </EntrySheetProvider>
   );
 }

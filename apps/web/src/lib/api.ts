@@ -1,14 +1,19 @@
-import { createApiClient, type User } from "@budget/api-client";
-import { queryOptions } from "@tanstack/react-query";
+import { createApiClient } from "@budget/api-client";
 
 export const api = createApiClient();
 
 export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
+  /** HTTP status, or 0 when the server could not be reached. */
+  readonly status: number;
+
+  constructor(status: number, message: string) {
     super(message);
+    this.status = status;
+  }
+
+  /** The server understood and said no, so trying again won't help. */
+  get refused() {
+    return this.status >= 400 && this.status < 500 && ![401, 408, 429].includes(this.status);
   }
 }
 
@@ -28,8 +33,3 @@ export async function unwrap<T>(
         : "The server isn't responding properly. Try again in a moment.";
   throw new ApiError(response.status, message);
 }
-
-export const meQuery = queryOptions<User>({
-  queryKey: ["me"],
-  queryFn: () => unwrap(api.GET("/api/v1/auth/me")),
-});

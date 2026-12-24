@@ -9,7 +9,9 @@ from budget_api.auth.models import User
 from budget_api.auth.schemas import LoginIn, ProfileUpdate, RegisterIn, UserOut
 from budget_api.core.config import Settings, get_settings
 from budget_api.core.db import Db
-from budget_api.core.errors import ErrorBody, errors
+from budget_api.core.errors import AppError, ErrorBody, errors
+from budget_api.ledger.categories import add_default_categories
+from budget_api.ledger.service import has_money_accounts
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 Config = Annotated[Settings, Depends(get_settings)]
@@ -40,6 +42,7 @@ def register(
     data: RegisterIn, request: Request, response: Response, db: Db, settings: Config
 ) -> UserOut:
     user = service.register(db, settings, data)
+    add_default_categories(db, user.id)
     _set_cookie(request, response, settings, service.start_session(db, settings, user))
     return UserOut.model_validate(user)
 
@@ -73,6 +76,13 @@ def me(user: CurrentUser) -> UserOut:
     return UserOut.model_validate(user)
 
 
-@router.patch("/me", responses=errors(401))
-def update_me(data: ProfileUpdate, user: CurrentUser) -> UserOut:
+@router.patch("/me", responses=errors(401, 409))
+def update_me(data: ProfileUpdate, user: CurrentUser, db: Db) -> UserOut:
+    if data.currency is not None:
+        # Relabelling recorded rupees as dollars would falsify every amount.
+        db.refresh(user, with_for_update=True)
+        if data.currency != user.currency and has_money_accounts(db, user):
+            raise AppError(
+                409, "currency_locked", "The currency can't change once you've added an account."
+            )
     return UserOut.model_validate(service.update_profile(user, data))

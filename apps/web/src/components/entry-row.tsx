@@ -1,0 +1,85 @@
+"use client";
+
+import type { Transaction, TransactionInput } from "@budget/api-client";
+import { useQuery } from "@tanstack/react-query";
+import { createElement } from "react";
+import { useEntrySheet, type EntryTarget } from "@/components/entry-sheet";
+import { categoryIcon, kindIcon } from "@/components/icons";
+import type { QueuedEntry } from "@/lib/local-db";
+import { formatMoney } from "@/lib/money";
+import { accountsQuery, categoriesQuery, meQuery } from "@/lib/queries";
+import { cn } from "@/lib/utils";
+
+const isEditable = (entry: Transaction | TransactionInput): entry is EntryTarget["entry"] =>
+  entry.kind === "expense" || entry.kind === "income" || entry.kind === "transfer";
+
+export function EntryRow({
+  entry,
+  queued,
+}: {
+  entry: Transaction | TransactionInput;
+  queued?: QueuedEntry;
+}) {
+  const showEntry = useEntrySheet();
+  const { data: user } = useQuery(meQuery);
+  const { data: accounts } = useQuery(accountsQuery);
+  const { data: categories } = useQuery(categoriesQuery);
+
+  const accountName = (id?: string | null) => accounts?.find((a) => a.id === id)?.name ?? "Account";
+  const category = categories?.find((c) => c.id === entry.category_id);
+  const account = accountName(entry.account_id);
+  const what = {
+    expense: category?.name ?? "Spent",
+    income: category?.name ?? "Received",
+    transfer: `Moved to ${accountName(entry.to_account_id)}`,
+    opening: "Opening balance",
+    adjustment: "Balance correction",
+    reversal: "Cancelled",
+  }[entry.kind];
+  const icon = category ? categoryIcon(category.key) : kindIcon(entry.kind);
+  const money = formatMoney(entry.amount, user?.currency ?? "INR");
+
+  const content = (
+    <>
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
+        {createElement(icon, { className: "size-5", strokeWidth: 1.75, "aria-hidden": true })}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">{entry.note || what}</span>
+        <span
+          className={cn(
+            "block truncate text-sm text-muted-foreground",
+            queued?.error && "whitespace-normal text-destructive",
+          )}
+        >
+          {queued?.error ?? (entry.note ? `${what} · ${account}` : account)}
+        </span>
+      </span>
+      <span className={cn("font-medium tabular-nums", entry.kind === "income" && "text-primary")}>
+        {entry.kind === "income" ? `+${money}` : money}
+      </span>
+    </>
+  );
+  const layout = "flex min-h-16 w-full items-center gap-3 py-2 text-left";
+  if (!isEditable(entry)) return <div className={layout}>{content}</div>;
+  return (
+    <button
+      type="button"
+      onClick={() => showEntry({ entry, queuedId: queued?.id })}
+      className={cn(
+        layout,
+        "-mx-2 w-[calc(100%+1rem)] rounded-xl px-2 transition-colors outline-none hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/50",
+      )}
+    >
+      {content}
+    </button>
+  );
+}
+
+/** Waiting entries as the user last left them; ones they deleted are hidden. */
+export function QueuedRows({ items }: { items: QueuedEntry[] }) {
+  return items.map((item) => {
+    if (item.change?.type === "delete") return null;
+    return <EntryRow key={item.id} entry={item.change?.entry ?? item.entry} queued={item} />;
+  });
+}

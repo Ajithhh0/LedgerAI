@@ -1,18 +1,5 @@
-import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
-
-const PASSWORD = "a-long-test-password";
-
-async function register(page: Page) {
-  const email = `${randomUUID()}@example.com`;
-  await page.goto("/register");
-  await page.getByLabel("Name").fill("Asha");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Hello, Asha" })).toBeVisible();
-  return email;
-}
+import { expect, test } from "@playwright/test";
+import { PASSWORD, register } from "./helpers";
 
 test("visitors are sent to sign-in", async ({ page }) => {
   await page.goto("/budget");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { ViewTransition, type FormEvent } from "react";
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, unwrap } from "@/lib/api";
-import { reloadTo } from "@/lib/navigation";
+import { switchSession } from "@/lib/session";
 import { browserTimezone } from "@/lib/timezones";
 
 const COPY = {
@@ -29,6 +29,7 @@ const COPY = {
 export function AuthForm({ mode }: { mode: keyof typeof COPY }) {
   const copy = COPY[mode];
   const isNew = mode === "register";
+  const client = useQueryClient();
   const submit = useMutation({
     mutationFn: (form: FormData) => {
       const email = String(form.get("email"));
@@ -47,7 +48,7 @@ export function AuthForm({ mode }: { mode: keyof typeof COPY }) {
           : api.POST("/api/v1/auth/login", { body: { email, password } }),
       );
     },
-    onSuccess: () => reloadTo("/"),
+    onSuccess: () => switchSession(client, "/"),
   });
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

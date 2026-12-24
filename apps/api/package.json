@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "uv run uvicorn budget_api.main:app --reload --reload-dir src --host 127.0.0.1 --port 8000",
+    "start": "uv run uvicorn budget_api.main:app --host 127.0.0.1 --port 8000",
     "migrate": "uv run alembic upgrade head",
     "openapi": "uv run python -m budget_api.export_openapi ../../packages/api-client/openapi.json",
     "lint": "uv run ruff check . && uv run ruff format --check .",

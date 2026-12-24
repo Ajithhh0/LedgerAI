@@ -5,18 +5,24 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { InstallHint } from "@/components/install-hint";
 import { NativeSelect } from "@/components/native-select";
+import { useQueued } from "@/components/sync";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { api, meQuery, unwrap } from "@/lib/api";
-import { reloadTo } from "@/lib/navigation";
+import { api, unwrap } from "@/lib/api";
+import { accountsQuery, meQuery } from "@/lib/queries";
+import { switchSession } from "@/lib/session";
 import { timezoneOptions } from "@/lib/timezones";
 
 const currencyNames = new Intl.DisplayNames("en", { type: "currency" });
 
 function ProfileForm({ user }: { user: User }) {
   const queryClient = useQueryClient();
+  const { data: accounts } = useQuery(accountsQuery);
+  // Amounts are already recorded in it, so the server refuses a change too.
+  const currencyLocked = !!accounts?.length;
   const [name, setName] = useState(user.display_name);
   const [currency, setCurrency] = useState(user.currency);
   const [timezone, setTimezone] = useState(user.timezone);
@@ -56,6 +62,8 @@ function ProfileForm({ user }: { user: User }) {
           <NativeSelect
             id="currency"
             value={currency}
+            disabled={currencyLocked}
+            aria-describedby={currencyLocked ? "currency-hint" : undefined}
             onChange={(event) => setCurrency(event.target.value as User["currency"])}
           >
             {currencyValues.map((code) => (
@@ -64,6 +72,11 @@ function ProfileForm({ user }: { user: User }) {
               </option>
             ))}
           </NativeSelect>
+          {currencyLocked && (
+            <p id="currency-hint" className="text-sm text-muted-foreground">
+              Fixed once you&apos;ve added an account.
+            </p>
+          )}
         </div>
         <div className="space-y-2">
           <Label htmlFor="timezone">Timezone</Label>
@@ -88,18 +101,21 @@ function ProfileForm({ user }: { user: User }) {
 }
 
 export function SettingsForm() {
+  const client = useQueryClient();
+  const unsynced = useQueued().length;
   const { data: user } = useQuery(meQuery);
   const { theme, setTheme } = useTheme();
   const signOut = useMutation({
     mutationFn: () => unwrap(api.POST("/api/v1/auth/logout")),
-    onSuccess: () => reloadTo("/login"),
+    onSuccess: () => switchSession(client, "/login"),
     onError: (error) => toast.error(error.message),
   });
   if (!user) return null;
 
   return (
     <div className="space-y-10">
-      <ProfileForm user={user} />
+      {/* Start over if the server turns out to have newer values than this device. */}
+      <ProfileForm key={`${user.display_name} ${user.currency} ${user.timezone}`} user={user} />
       <div className="max-w-xs space-y-2">
         <Label htmlFor="theme">Appearance</Label>
         <NativeSelect
@@ -112,8 +128,15 @@ export function SettingsForm() {
           <option value="dark">Dark</option>
         </NativeSelect>
       </div>
+      <InstallHint />
       <div className="space-y-3 border-t pt-6">
         <p className="text-muted-foreground">Signed in as {user.email}</p>
+        {unsynced > 0 && (
+          <p>
+            {unsynced} {unsynced === 1 ? "entry hasn't" : "entries haven't"} synced. If you sign out
+            now, they stay on this device and sync when you sign in here again.
+          </p>
+        )}
         <Button
           variant="outline"
           size="lg"

@@ -1,7 +1,7 @@
 # Budget Planner
 
-A strict monthly budget planner you host yourself. Early development: sign-in and the app
-shell work; accounts, budgets and statement import are being built.
+A strict monthly budget planner you host yourself. Early development: accounts, entries and
+offline use on your phone work; budgets, bills and statement import are being built.
 
 ## Run it
 
@@ -13,6 +13,28 @@ pnpm dev         # web on http://localhost:3000, API on http://127.0.0.1:8000
 ```
 
 API docs: http://127.0.0.1:8000/api/v1/docs. Settings: `apps/api/.env.example`.
+
+## Use it on your phone
+
+The app stays on your computer, and your phone reaches it privately through
+[Tailscale](https://tailscale.com), which is free for personal use.
+
+1. Install Tailscale on both devices and sign in with the same account.
+2. Turn on **HTTPS Certificates** on the [DNS page](https://login.tailscale.com/admin/dns).
+3. Run `pnpm phone:connect` once. It prints the address, which only your devices can open.
+4. Run `pnpm phone` (instead of `pnpm dev`) whenever you want the app available.
+5. Open the address on the phone. On iPhone, use Safari: Share, then Add to Home Screen.
+
+Entries made while the computer or Tailscale is off are kept on the phone. They sync the next
+time the app is open and can reach the computer. `tailscale serve reset` undoes step 3.
+
+## How money is stored
+
+- Every entry is double-entry and adds up to zero, so paying a card bill is never counted as
+  spending again. The database rejects anything unbalanced.
+- Entries are never changed or deleted. An edit posts a reversal and a new entry.
+- Amounts are whole paise. Balances and totals are always calculated from the entries.
+- Each entry has an id chosen by the device, so sending it twice records it once.
 
 ## Layout
 

@@ -17,7 +17,13 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["httpx>=0.28", "mypy>=2.5", "pytest>=9.2", "ruff>=0.17"]
+dev = [
+    "httpx>=0.28",
+    "hypothesis>=6.178.0",
+    "mypy>=2.5",
+    "pytest>=9.2",
+    "ruff>=0.17",
+]
 
 [build-system]
 requires = ["hatchling"]

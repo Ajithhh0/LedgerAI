@@ -1,0 +1,402 @@
+"""The only code that writes money. Everything else goes through these functions."""
+
+from collections.abc import Iterable
+from datetime import date, datetime, timedelta
+from uuid import UUID, uuid5
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import func, select, tuple_
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, aliased
+
+from budget_api.auth.models import User
+from budget_api.auth.schemas import Currency
+from budget_api.core.errors import AppError
+from budget_api.ledger.models import (
+    MONEY_KINDS,
+    Account,
+    AccountKind,
+    Posting,
+    Transaction,
+    TransactionKind,
+)
+from budget_api.ledger.schemas import (
+    AccountIn,
+    AccountOut,
+    AccountUpdate,
+    BalanceIn,
+    CategoryTotal,
+    MoneyKind,
+    MonthSummary,
+    TransactionIn,
+    TransactionOut,
+    TransactionPage,
+)
+
+Lines = list[tuple[UUID, int]]
+
+NOT_FOUND = AppError(404, "not_found", "That no longer exists.")
+NOT_EDITABLE = AppError(409, "not_editable", "That entry can't be changed.")
+ID_REUSED = AppError(409, "id_reused", "This entry was already saved with different details.")
+
+
+def today_for(user: User) -> date:
+    return datetime.now(ZoneInfo(user.timezone)).date()
+
+
+# --- Posting -----------------------------------------------------------------------------
+
+
+def _matches(tx: Transaction, wanted: Transaction, lines: Lines) -> bool:
+    return (
+        tx.kind == wanted.kind
+        and tx.occurred_on == wanted.occurred_on
+        and tx.note == wanted.note
+        and tx.reverses_id == wanted.reverses_id
+        and sorted((p.account_id, p.amount) for p in tx.postings) == sorted(lines)
+    )
+
+
+def _find(db: Session, user: User, transaction_id: UUID) -> Transaction | None:
+    return db.scalar(
+        select(Transaction).where(Transaction.user_id == user.id, Transaction.id == transaction_id)
+    )
+
+
+def _post(
+    db: Session,
+    user: User,
+    *,
+    id: UUID,
+    kind: TransactionKind,
+    occurred_on: date,
+    lines: Lines,
+    note: str = "",
+    reverses_id: UUID | None = None,
+) -> Transaction:
+    """Record a transaction once. Sending the same one again returns the first."""
+    tx = Transaction(
+        id=id,
+        user_id=user.id,
+        kind=kind.value,
+        occurred_on=occurred_on,
+        note=note,
+        currency=user.currency,
+        reverses_id=reverses_id,
+    )
+    if existing := _find(db, user, id):
+        if _matches(existing, tx, lines):
+            return existing
+        raise ID_REUSED
+    try:
+        with db.begin_nested():
+            db.add(tx)
+            db.flush()
+            db.add_all(
+                Posting(user_id=user.id, transaction_id=id, account_id=account_id, amount=amount)
+                for account_id, amount in lines
+            )
+    except IntegrityError as exc:
+        # Another request got there first.
+        if (existing := _find(db, user, id)) and _matches(existing, tx, lines):
+            return existing
+        raise ID_REUSED from exc
+    db.refresh(tx)
+    return tx
+
+
+def _lines(db: Session, user: User, data: TransactionIn) -> Lines:
+    """Turn what the user entered into balanced postings, checking they own both sides."""
+    other_id = data.to_account_id if data.kind == "transfer" else data.category_id
+    assert other_id is not None  # noqa: S101  (guaranteed by TransactionIn)
+    kinds = {
+        account.id: account.kind
+        for account in db.scalars(
+            select(Account).where(
+                Account.user_id == user.id, Account.id.in_([data.account_id, other_id])
+            )
+        )
+    }
+    allowed = MONEY_KINDS if data.kind == "transfer" else (AccountKind(data.kind),)
+    if kinds.get(data.account_id) not in MONEY_KINDS or kinds.get(other_id) not in allowed:
+        raise AppError(422, "unknown_account", "That account or category doesn't exist.")
+    into_account = data.amount if data.kind == "income" else -data.amount
+    return [(data.account_id, into_account), (other_id, -into_account)]
+
+
+def _check_date(user: User, occurred_on: date) -> None:
+    # A day's slack, because a phone may be in another timezone.
+    if not date(2000, 1, 1) <= occurred_on <= today_for(user) + timedelta(days=1):
+        raise AppError(422, "bad_date", "The date can't be in the future.")
+
+
+def record(db: Session, user: User, data: TransactionIn) -> TransactionOut:
+    _check_date(user, data.occurred_on)
+    tx = _post(
+        db,
+        user,
+        id=data.id,
+        kind=TransactionKind(data.kind),
+        occurred_on=data.occurred_on,
+        note=data.note,
+        lines=_lines(db, user, data),
+    )
+    return _present(db, user, [tx])[0]
+
+
+def _lock(db: Session, user: User, transaction_id: UUID) -> tuple[Transaction, UUID | None]:
+    """An entry and the id of its reversal. Changes to the same entry wait their turn."""
+    tx = db.scalar(
+        select(Transaction)
+        .where(Transaction.user_id == user.id, Transaction.id == transaction_id)
+        .with_for_update()
+    )
+    if tx is None:
+        raise NOT_FOUND
+    return tx, db.scalar(select(Transaction.id).where(Transaction.reverses_id == tx.id))
+
+
+def _cancel(db: Session, user: User, tx: Transaction, reversal_id: UUID) -> None:
+    _post(
+        db,
+        user,
+        id=reversal_id,
+        kind=TransactionKind.REVERSAL,
+        occurred_on=tx.occurred_on,
+        lines=[(p.account_id, -p.amount) for p in tx.postings],
+        reverses_id=tx.id,
+    )
+
+
+def reverse(db: Session, user: User, transaction_id: UUID, reversal_id: UUID) -> None:
+    """Cancel an entry by posting its opposite. Cancelling it again changes nothing."""
+    tx, reversed_by = _lock(db, user, transaction_id)
+    if tx.kind == TransactionKind.REVERSAL:
+        raise NOT_EDITABLE
+    if reversed_by is None:
+        _cancel(db, user, tx, reversal_id)
+
+
+def replace(db: Session, user: User, transaction_id: UUID, data: TransactionIn) -> TransactionOut:
+    """Correct an entry: cancel it and record the new version, together or not at all."""
+    tx, reversed_by = _lock(db, user, transaction_id)
+    if tx.kind not in ("expense", "income", "transfer") or data.id == transaction_id:
+        raise NOT_EDITABLE
+    reversal_id = _derived_id(data.id)
+    if reversed_by is None:
+        _cancel(db, user, tx, reversal_id)
+    elif reversed_by != reversal_id:
+        raise AppError(409, "already_changed", "This entry was already changed or deleted.")
+    return record(db, user, data)
+
+
+def _derived_id(source: UUID) -> UUID:
+    """The id for a second entry made by the same request, so a retry finds it again."""
+    return uuid5(source, "budget-planner")
+
+
+# --- Accounts ----------------------------------------------------------------------------
+
+
+def _balancing_account(db: Session, user: User) -> UUID:
+    return db.scalars(
+        select(Account.id).where(Account.user_id == user.id, Account.key == "balancing")
+    ).one()
+
+
+def _balance(db: Session, account_id: UUID) -> int:
+    total = db.scalar(select(func.sum(Posting.amount)).where(Posting.account_id == account_id))
+    return int(total or 0)
+
+
+def _money_account(db: Session, user: User, account_id: UUID) -> Account:
+    account = db.scalar(
+        select(Account)
+        .where(Account.user_id == user.id, Account.id == account_id, Account.kind.in_(MONEY_KINDS))
+        # Waits for entries being saved to this account, and holds back new ones.
+        .with_for_update()
+    )
+    if account is None:
+        raise NOT_FOUND
+    return account
+
+
+def _account_out(account: Account, balance: int) -> AccountOut:
+    return AccountOut(
+        id=account.id,
+        kind=MoneyKind(account.kind),
+        name=account.name,
+        archived=account.archived,
+        balance=balance,
+    )
+
+
+def list_accounts(db: Session, user: User) -> list[AccountOut]:
+    rows = db.execute(
+        select(Account, func.coalesce(func.sum(Posting.amount), 0))
+        .outerjoin(Posting, Posting.account_id == Account.id)
+        .where(Account.user_id == user.id, Account.kind.in_(MONEY_KINDS))
+        .group_by(Account.id)
+        .order_by(Account.created_at, Account.id)
+    )
+    return [_account_out(account, int(balance)) for account, balance in rows]
+
+
+def create_account(db: Session, user: User, data: AccountIn) -> AccountOut:
+    # Locks the user, so the currency can't change while their first account is added.
+    db.refresh(user, with_for_update=True)
+    existing = db.get(Account, data.id)
+    if existing is not None:
+        if existing.user_id != user.id or (existing.kind, existing.name) != (data.kind, data.name):
+            raise ID_REUSED
+        return _account_out(existing, _balance(db, existing.id))
+    account = Account(id=data.id, user_id=user.id, kind=data.kind.value, name=data.name)
+    try:
+        with db.begin_nested():
+            db.add(account)
+    except IntegrityError as exc:
+        raise ID_REUSED from exc
+    if data.balance:
+        _post(
+            db,
+            user,
+            id=_derived_id(data.id),
+            kind=TransactionKind.OPENING,
+            occurred_on=today_for(user),
+            lines=[(account.id, data.balance), (_balancing_account(db, user), -data.balance)],
+        )
+    return _account_out(account, data.balance)
+
+
+def update_account(db: Session, user: User, account_id: UUID, data: AccountUpdate) -> AccountOut:
+    account = _money_account(db, user, account_id)
+    for field, value in data.model_dump(exclude_none=True).items():
+        setattr(account, field, value)
+    return _account_out(account, _balance(db, account.id))
+
+
+def correct_balance(db: Session, user: User, account_id: UUID, data: BalanceIn) -> AccountOut:
+    """Match the bank's figure by posting the difference as a visible correction."""
+    account = _money_account(db, user, account_id)
+    if _find(db, user, data.id) is None:
+        difference = data.balance - _balance(db, account.id)
+        if difference:
+            _post(
+                db,
+                user,
+                id=data.id,
+                kind=TransactionKind.ADJUSTMENT,
+                occurred_on=today_for(user),
+                lines=[(account.id, difference), (_balancing_account(db, user), -difference)],
+            )
+    return _account_out(account, _balance(db, account.id))
+
+
+def list_categories(db: Session, user: User) -> Iterable[Account]:
+    return db.scalars(
+        select(Account)
+        .where(
+            Account.user_id == user.id,
+            Account.kind.in_([AccountKind.EXPENSE, AccountKind.INCOME]),
+            Account.archived.is_(False),
+        )
+        .order_by(Account.sort, Account.name)
+    )
+
+
+def has_money_accounts(db: Session, user: User) -> bool:
+    found = select(Account.id).where(Account.user_id == user.id, Account.kind.in_(MONEY_KINDS))
+    return db.scalar(found.limit(1)) is not None
+
+
+# --- Reading -----------------------------------------------------------------------------
+
+
+def _present(db: Session, user: User, transactions: list[Transaction]) -> list[TransactionOut]:
+    """Turn postings back into "paid from this, for that"."""
+    ids = {p.account_id for tx in transactions for p in tx.postings}
+    kinds = {
+        account_id: kind
+        for account_id, kind in db.execute(
+            select(Account.id, Account.kind).where(Account.user_id == user.id, Account.id.in_(ids))
+        )
+    }
+    result = []
+    for tx in transactions:
+        source, target = tx.postings  # ordered by amount: money leaves the first
+        if tx.kind == TransactionKind.TRANSFER:
+            account, other, amount = source, target, target.amount
+        else:
+            account, other = (
+                (source, target) if kinds[source.account_id] in MONEY_KINDS else (target, source)
+            )
+            amount = -account.amount if tx.kind == TransactionKind.EXPENSE else account.amount
+        is_transfer = tx.kind == TransactionKind.TRANSFER
+        has_category = tx.kind in (TransactionKind.EXPENSE, TransactionKind.INCOME)
+        result.append(
+            TransactionOut(
+                id=tx.id,
+                kind=TransactionKind(tx.kind),
+                amount=amount,
+                currency=Currency(tx.currency),
+                occurred_on=tx.occurred_on,
+                note=tx.note,
+                account_id=account.account_id,
+                category_id=other.account_id if has_category else None,
+                to_account_id=other.account_id if is_transfer else None,
+            )
+        )
+    return result
+
+
+def list_transactions(
+    db: Session, user: User, *, cursor: UUID | None, limit: int
+) -> TransactionPage:
+    """Newest first, leaving out cancelled entries and the reversals that cancelled them."""
+    reversal = aliased(Transaction)
+    order = (Transaction.occurred_on, Transaction.created_at, Transaction.id)
+    query = select(Transaction).where(
+        Transaction.user_id == user.id,
+        Transaction.kind != TransactionKind.REVERSAL,
+        ~select(reversal.id).where(reversal.reverses_id == Transaction.id).exists(),
+    )
+    if cursor is not None:
+        after = _find(db, user, cursor)
+        if after is None:
+            raise NOT_FOUND
+        query = query.where(tuple_(*order) < (after.occurred_on, after.created_at, after.id))
+    rows = list(db.scalars(query.order_by(*(column.desc() for column in order)).limit(limit + 1)))
+    page = rows[:limit]
+    return TransactionPage(
+        items=_present(db, user, page),
+        next_cursor=page[-1].id if len(rows) > limit else None,
+    )
+
+
+def month_summary(db: Session, user: User, month: date) -> MonthSummary:
+    next_month = (month.replace(day=1) + timedelta(days=32)).replace(day=1)
+    total = func.sum(Posting.amount)
+    rows = db.execute(
+        select(Account.id, Account.kind, total)
+        .join(Posting, Posting.account_id == Account.id)
+        .join(Transaction, Transaction.id == Posting.transaction_id)
+        .where(
+            Account.user_id == user.id,
+            Account.kind.in_([AccountKind.EXPENSE, AccountKind.INCOME]),
+            Transaction.occurred_on >= month.replace(day=1),
+            Transaction.occurred_on < next_month,
+        )
+        .group_by(Account.id)
+        .having(total != 0)
+        .order_by(total.desc())
+    ).all()
+    return MonthSummary(
+        month=month.strftime("%Y-%m"),
+        income=-sum(int(amount) for _, kind, amount in rows if kind == AccountKind.INCOME),
+        spent=sum(int(amount) for _, kind, amount in rows if kind == AccountKind.EXPENSE),
+        by_category=[
+            CategoryTotal(category_id=account_id, amount=int(amount))
+            for account_id, kind, amount in rows
+            if kind == AccountKind.EXPENSE
+        ],
+    )
