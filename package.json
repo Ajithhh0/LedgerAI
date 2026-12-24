@@ -1,0 +1,19 @@
+{
+  "name": "budget-planner",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "packageManager": "pnpm@12.30.1",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "setup": "pnpm install && uv sync --project apps/api && pnpm db:up && pnpm db:migrate",
+    "dev": "pnpm db:up && pnpm db:migrate && pnpm --parallel --filter api --filter web dev",
+    "db:up": "docker compose up -d --wait db",
+    "db:down": "docker compose stop db",
+    "db:migrate": "pnpm --filter api migrate",
+    "generate": "pnpm --filter api openapi && pnpm --filter @budget/api-client generate",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  }
+}

@@ -1,0 +1,53 @@
+from collections.abc import Awaitable, Callable
+
+from fastapi import APIRouter, FastAPI, Request, Response
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+from sqlalchemy import text
+
+from budget_api.auth.router import router as auth_router
+from budget_api.core.db import Db
+from budget_api.core.errors import ErrorBody, install_error_handler
+
+CLIENT_HEADER = "x-budget-client"
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+class Health(BaseModel):
+    status: str
+
+
+app = FastAPI(
+    title="Budget Planner API",
+    version="0.1.0",
+    openapi_url="/api/v1/openapi.json",
+    docs_url="/api/v1/docs",
+    redoc_url=None,
+    generate_unique_id_function=lambda route: route.name,
+)
+install_error_handler(app)
+
+
+@app.middleware("http")
+async def block_cross_site_writes(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """CSRF guard. Another site cannot add a custom header without a CORS preflight,
+    and this API never answers one."""
+    if request.method not in SAFE_METHODS and CLIENT_HEADER not in request.headers:
+        body = ErrorBody(code="missing_client_header", message="Missing X-Budget-Client header.")
+        return JSONResponse(body.model_dump(), status_code=403)
+    return await call_next(request)
+
+
+api = APIRouter(prefix="/api/v1")
+api.include_router(auth_router)
+
+
+@api.get("/health", tags=["system"])
+def health(db: Db) -> Health:
+    db.execute(text("SELECT 1"))
+    return Health(status="ok")
+
+
+app.include_router(api)

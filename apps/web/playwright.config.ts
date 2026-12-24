@@ -1,0 +1,34 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// Own ports and the test database, so a running dev server and real data are untouched.
+const DATABASE_URL =
+  process.env.TEST_DATABASE_URL ??
+  "postgresql+psycopg://budget:budget@127.0.0.1:5433/budget_test";
+
+export default defineConfig({
+  testDir: "e2e",
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: "list",
+  use: { baseURL: "http://localhost:3100", trace: "retain-on-failure" },
+  projects: [
+    { name: "phone", use: devices["iPhone 15"] },
+    { name: "tablet", use: devices["Galaxy Tab S9"] },
+    { name: "desktop", use: devices["Desktop Chrome"] },
+  ],
+  webServer: [
+    {
+      command:
+        "uv run alembic upgrade head && uv run uvicorn budget_api.main:app --host 127.0.0.1 --port 8100",
+      cwd: "../api",
+      env: { BUDGET_DATABASE_URL: DATABASE_URL },
+      url: "http://127.0.0.1:8100/api/v1/health",
+    },
+    {
+      command: "pnpm build && pnpm start --port 3100",
+      env: { API_URL: "http://127.0.0.1:8100" },
+      url: "http://localhost:3100/login",
+      timeout: 180_000,
+    },
+  ],
+});

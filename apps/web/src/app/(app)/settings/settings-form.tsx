@@ -1,0 +1,128 @@
+"use client";
+
+import { currencyValues, type User } from "@budget/api-client";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTheme } from "next-themes";
+import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
+import { NativeSelect } from "@/components/native-select";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { api, meQuery, unwrap } from "@/lib/api";
+import { reloadTo } from "@/lib/navigation";
+import { timezoneOptions } from "@/lib/timezones";
+
+const currencyNames = new Intl.DisplayNames("en", { type: "currency" });
+
+function ProfileForm({ user }: { user: User }) {
+  const queryClient = useQueryClient();
+  const [name, setName] = useState(user.display_name);
+  const [currency, setCurrency] = useState(user.currency);
+  const [timezone, setTimezone] = useState(user.timezone);
+  const save = useMutation({
+    mutationFn: () =>
+      unwrap(api.PATCH("/api/v1/auth/me", { body: { display_name: name, currency, timezone } })),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(meQuery.queryKey, updated);
+      setName(updated.display_name);
+      toast.success("Settings saved");
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    save.mutate();
+  };
+  const changed =
+    name !== user.display_name || currency !== user.currency || timezone !== user.timezone;
+
+  return (
+    <form onSubmit={submit} className="space-y-5">
+      <div className="space-y-2">
+        <Label htmlFor="name">Name</Label>
+        <Input
+          id="name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          autoComplete="name"
+          maxLength={80}
+          required
+        />
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="currency">Currency</Label>
+          <NativeSelect
+            id="currency"
+            value={currency}
+            onChange={(event) => setCurrency(event.target.value as User["currency"])}
+          >
+            {currencyValues.map((code) => (
+              <option key={code} value={code}>
+                {code} · {currencyNames.of(code)}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="timezone">Timezone</Label>
+          <NativeSelect
+            id="timezone"
+            value={timezone}
+            onChange={(event) => setTimezone(event.target.value)}
+          >
+            {timezoneOptions(user.timezone).map((zone) => (
+              <option key={zone} value={zone}>
+                {zone.replaceAll("_", " ")}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+      </div>
+      <Button type="submit" size="lg" disabled={!changed || save.isPending}>
+        {save.isPending ? "Saving…" : "Save changes"}
+      </Button>
+    </form>
+  );
+}
+
+export function SettingsForm() {
+  const { data: user } = useQuery(meQuery);
+  const { theme, setTheme } = useTheme();
+  const signOut = useMutation({
+    mutationFn: () => unwrap(api.POST("/api/v1/auth/logout")),
+    onSuccess: () => reloadTo("/login"),
+    onError: (error) => toast.error(error.message),
+  });
+  if (!user) return null;
+
+  return (
+    <div className="space-y-10">
+      <ProfileForm user={user} />
+      <div className="max-w-xs space-y-2">
+        <Label htmlFor="theme">Appearance</Label>
+        <NativeSelect
+          id="theme"
+          value={theme}
+          onChange={(event) => setTheme(event.target.value)}
+        >
+          <option value="system">Match my device</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </NativeSelect>
+      </div>
+      <div className="space-y-3 border-t pt-6">
+        <p className="text-muted-foreground">Signed in as {user.email}</p>
+        <Button
+          variant="outline"
+          size="lg"
+          onClick={() => signOut.mutate()}
+          disabled={signOut.isPending}
+        >
+          {signOut.isPending ? "Signing out…" : "Sign out"}
+        </Button>
+      </div>
+    </div>
+  );
+}

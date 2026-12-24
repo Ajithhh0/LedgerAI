@@ -1,0 +1,24 @@
+import type { NextConfig } from "next";
+
+const apiUrl = process.env.API_URL ?? "http://127.0.0.1:8000";
+
+const nextConfig: NextConfig = {
+  cacheComponents: true,
+  partialPrefetching: true,
+  transpilePackages: ["@budget/api-client"],
+  // The browser only ever talks to this app, so the session cookie is same-origin
+  // and the backend needs no CORS.
+  async rewrites() {
+    return [{ source: "/api/:path*", destination: `${apiUrl}/api/:path*` }];
+  },
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+};
+
+export default nextConfig;
