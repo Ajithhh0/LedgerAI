@@ -65,7 +65,7 @@ export function EntryRow({
   return (
     <button
       type="button"
-      onClick={() => showEntry({ entry, queuedId: queued?.id })}
+      onClick={() => showEntry({ target: { entry, queuedId: queued?.id } })}
       className={cn(
         layout,
         "-mx-2 w-[calc(100%+1rem)] rounded-xl px-2 transition-colors outline-none hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/50",

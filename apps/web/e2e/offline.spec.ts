@@ -16,7 +16,7 @@ test.describe("server unreachable", () => {
     await register(page);
     await addAccount(page, "Bank account", "Federal Bank", "1000");
     await page.goto("/");
-    await expect(page.getByText("₹1,000", { exact: true })).toBeVisible();
+    await expect(page.getByText("₹1,000 in bank and cash")).toBeVisible();
 
     await serverDown(context);
     await addEntry(page, { amount: "20", choices: { Category: "Tea & snacks" }, note: "Chai" });
@@ -35,8 +35,25 @@ test.describe("server unreachable", () => {
     await serverUp(context);
     await wake(page);
     await expect(page.getByText(/waiting to sync/)).toBeHidden();
-    await expect(page.getByText("₹975", { exact: true })).toBeVisible();
+    await expect(page.getByText("₹975 in bank and cash")).toBeVisible();
     await expect(page.getByRole("button", { name: /Chai/ })).toHaveCount(1);
+  });
+
+  test("a streak answer given while the server is away still counts", async ({ page, context }) => {
+    await register(page);
+    await addAccount(page, "Bank account", "Federal Bank", "1000");
+    await page.goto("/");
+    await expect(page.getByText("Did you eat out or order in yesterday?")).toBeVisible();
+    await serverDown(context);
+    await page.getByRole("button", { name: "No", exact: true }).click();
+    await expect(page.getByText("1 waiting to sync.")).toBeVisible();
+    await expect(page.getByText("Did you eat out or order in yesterday?")).toBeHidden();
+
+    await serverUp(context);
+    await wake(page);
+    await expect(page.getByText(/waiting to sync/)).toBeHidden();
+    await page.goto("/savings");
+    await expect(page.getByRole("heading", { name: "1 day without takeout" })).toBeVisible();
   });
 
   test("a lost answer does not record the entry twice, even if it is then edited", async ({
@@ -45,6 +62,7 @@ test.describe("server unreachable", () => {
   }) => {
     await register(page);
     await addAccount(page, "Bank account", "Federal Bank", "1000");
+    await page.goto("/activity");
     // The server saves the entry, but the reply never arrives.
     await context.route("**/api/v1/transactions", async (route) => {
       if (route.request().method() !== "POST") return route.continue();
@@ -53,7 +71,6 @@ test.describe("server unreachable", () => {
     });
     await addEntry(page, { amount: "100", choices: { Category: "Fuel" }, note: "Petrol" });
     await expect(page.getByText("1 waiting to sync.")).toBeVisible();
-    await page.goto("/activity");
     await page
       .getByRole("button", { name: /Petrol/ })
       .first()
@@ -83,7 +100,7 @@ test("the app opens with no connection at all", async ({ page, context, browserN
 
   await context.setOffline(true);
   await page.goto("/");
-  await expect(page.getByText("₹1,000", { exact: true })).toBeVisible();
+  await expect(page.getByText("₹1,000 in bank and cash")).toBeVisible();
   await addEntry(page, { amount: "50", choices: { Category: "Transport" }, note: "Bus" });
   await page
     .getByRole("navigation", { name: "Main" })
@@ -95,12 +112,12 @@ test("the app opens with no connection at all", async ({ page, context, browserN
     await page.waitForTimeout(1500);
     await page.goto("/");
     await expect(page.getByRole("button", { name: /Bus/ })).toBeVisible();
-    await expect(page.getByText("₹1,000", { exact: true })).toBeVisible();
+    await expect(page.getByText("₹1,000 in bank and cash")).toBeVisible();
   }
 
   await context.setOffline(false);
   await wake(page);
   await expect(page.getByText(/waiting to sync/)).toBeHidden();
-  await expect(page.getByText("₹950", { exact: true })).toBeVisible();
+  await expect(page.getByText("₹950 in bank and cash")).toBeVisible();
   await expect(page.getByRole("button", { name: /Bus/ })).toHaveCount(1);
 });

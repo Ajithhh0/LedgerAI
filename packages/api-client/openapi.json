@@ -99,6 +99,109 @@
         "title": "AccountUpdate",
         "type": "object"
       },
+      "AllowanceOut": {
+        "properties": {
+          "bills": {
+            "title": "Bills",
+            "type": "integer"
+          },
+          "buffer": {
+            "title": "Buffer",
+            "type": "integer"
+          },
+          "card_dues": {
+            "title": "Card Dues",
+            "type": "integer"
+          },
+          "daily": {
+            "title": "Daily",
+            "type": "integer"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "free": {
+            "description": "Left after everything is held back. Negative when short.",
+            "title": "Free",
+            "type": "integer"
+          },
+          "held": {
+            "title": "Held",
+            "type": "integer"
+          },
+          "left_today": {
+            "description": "Negative when today's share is overspent",
+            "title": "Left Today",
+            "type": "integer"
+          },
+          "payday_late": {
+            "title": "Payday Late",
+            "type": "boolean"
+          },
+          "payday_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None when no income is set up",
+            "title": "Payday Name"
+          },
+          "piggy_planned": {
+            "title": "Piggy Planned",
+            "type": "integer"
+          },
+          "piggy_saved": {
+            "title": "Piggy Saved",
+            "type": "integer"
+          },
+          "spent_today": {
+            "title": "Spent Today",
+            "type": "integer"
+          },
+          "until": {
+            "description": "The day the money has to last until",
+            "format": "date",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "until",
+          "payday_name",
+          "payday_late",
+          "days",
+          "held",
+          "card_dues",
+          "bills",
+          "piggy_saved",
+          "piggy_planned",
+          "buffer",
+          "free",
+          "daily",
+          "spent_today",
+          "left_today"
+        ],
+        "title": "AllowanceOut",
+        "type": "object"
+      },
+      "ArchivedIn": {
+        "properties": {
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "archived"
+        ],
+        "title": "ArchivedIn",
+        "type": "object"
+      },
       "BalanceIn": {
         "properties": {
           "balance": {
@@ -120,6 +223,45 @@
           "balance"
         ],
         "title": "BalanceIn",
+        "type": "object"
+      },
+      "BudgetOut": {
+        "properties": {
+          "allowance": {
+            "$ref": "#/components/schemas/AllowanceOut"
+          },
+          "dues": {
+            "items": {
+              "$ref": "#/components/schemas/DueOut"
+            },
+            "title": "Dues",
+            "type": "array"
+          },
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/LimitOut"
+            },
+            "title": "Limits",
+            "type": "array"
+          },
+          "round_up_to": {
+            "title": "Round Up To",
+            "type": "integer"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "today",
+          "allowance",
+          "dues",
+          "limits",
+          "round_up_to"
+        ],
+        "title": "BudgetOut",
         "type": "object"
       },
       "CategoryOut": {
@@ -181,6 +323,381 @@
         "title": "CategoryTotal",
         "type": "object"
       },
+      "CheckInIn": {
+        "properties": {
+          "ate_out": {
+            "title": "Ate Out",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ate_out"
+        ],
+        "title": "CheckInIn",
+        "type": "object"
+      },
+      "CommitmentDetails": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "amount": {
+            "description": "Minor units, e.g. paise",
+            "exclusiveMinimum": 0.0,
+            "maximum": 10000000000000.0,
+            "title": "Amount",
+            "type": "integer"
+          },
+          "annual_rate_bp": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For EMIs: yearly interest in hundredths of a percent",
+            "title": "Annual Rate Bp"
+          },
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "every_months": {
+            "default": 1,
+            "enum": [
+              1,
+              2,
+              3,
+              6,
+              12
+            ],
+            "title": "Every Months",
+            "type": "integer"
+          },
+          "first_due_on": {
+            "description": "The next due date, from which later ones follow",
+            "format": "date",
+            "title": "First Due On",
+            "type": "string"
+          },
+          "installments": {
+            "anyOf": [
+              {
+                "maximum": 600.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For EMIs: how many are left, counting the first due date",
+            "title": "Installments"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "principal": {
+            "anyOf": [
+              {
+                "description": "Minor units, e.g. paise",
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000000000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For EMIs: still owed today",
+            "title": "Principal"
+          }
+        },
+        "required": [
+          "name",
+          "amount",
+          "first_due_on",
+          "account_id",
+          "category_id"
+        ],
+        "title": "CommitmentDetails",
+        "type": "object"
+      },
+      "CommitmentIn": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "amount": {
+            "description": "Minor units, e.g. paise",
+            "exclusiveMinimum": 0.0,
+            "maximum": 10000000000000.0,
+            "title": "Amount",
+            "type": "integer"
+          },
+          "annual_rate_bp": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For EMIs: yearly interest in hundredths of a percent",
+            "title": "Annual Rate Bp"
+          },
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "every_months": {
+            "default": 1,
+            "enum": [
+              1,
+              2,
+              3,
+              6,
+              12
+            ],
+            "title": "Every Months",
+            "type": "integer"
+          },
+          "first_due_on": {
+            "description": "The next due date, from which later ones follow",
+            "format": "date",
+            "title": "First Due On",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "installments": {
+            "anyOf": [
+              {
+                "maximum": 600.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For EMIs: how many are left, counting the first due date",
+            "title": "Installments"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CommitmentKind"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "principal": {
+            "anyOf": [
+              {
+                "description": "Minor units, e.g. paise",
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000000000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For EMIs: still owed today",
+            "title": "Principal"
+          }
+        },
+        "required": [
+          "name",
+          "amount",
+          "first_due_on",
+          "account_id",
+          "category_id",
+          "id",
+          "kind"
+        ],
+        "title": "CommitmentIn",
+        "type": "object"
+      },
+      "CommitmentKind": {
+        "enum": [
+          "bill",
+          "emi",
+          "income"
+        ],
+        "title": "CommitmentKind",
+        "type": "string"
+      },
+      "CommitmentOut": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "amount": {
+            "title": "Amount",
+            "type": "integer"
+          },
+          "annual_rate_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annual Rate Bp"
+          },
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "every_months": {
+            "enum": [
+              1,
+              2,
+              3,
+              6,
+              12
+            ],
+            "title": "Every Months",
+            "type": "integer"
+          },
+          "first_due_on": {
+            "format": "date",
+            "title": "First Due On",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "installments": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installments"
+          },
+          "installments_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installments Left"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CommitmentKind"
+          },
+          "loan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoanOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Earliest unpaid. None once all are paid.",
+            "title": "Next Due On"
+          },
+          "principal": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Principal"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "amount",
+          "first_due_on",
+          "every_months",
+          "account_id",
+          "category_id",
+          "installments",
+          "principal",
+          "annual_rate_bp",
+          "archived",
+          "next_due_on",
+          "installments_left",
+          "ends_on",
+          "loan"
+        ],
+        "title": "CommitmentOut",
+        "type": "object"
+      },
       "Currency": {
         "description": "Currencies offered in the app. The web app reads its list from here.",
         "enum": [
@@ -207,6 +724,63 @@
         ],
         "title": "Currency",
         "type": "string"
+      },
+      "DueOut": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "amount": {
+            "title": "Amount",
+            "type": "integer"
+          },
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "commitment_id": {
+            "format": "uuid",
+            "title": "Commitment Id",
+            "type": "string"
+          },
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CommitmentKind"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "reserved": {
+            "description": "Already held back from what is safe to spend",
+            "title": "Reserved",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "commitment_id",
+          "kind",
+          "name",
+          "amount",
+          "due_on",
+          "account_id",
+          "category_id",
+          "overdue",
+          "reserved"
+        ],
+        "title": "DueOut",
+        "type": "object"
       },
       "ErrorBody": {
         "properties": {
@@ -250,6 +824,123 @@
           "status"
         ],
         "title": "Health",
+        "type": "object"
+      },
+      "LimitIn": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "description": "Minor units, e.g. paise",
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000000000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null asks to remove the limit",
+            "title": "Amount"
+          },
+          "id": {
+            "description": "Identifies this change, so a retry is safe",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "amount"
+        ],
+        "title": "LimitIn",
+        "type": "object"
+      },
+      "LimitOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "integer"
+          },
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "ok",
+              "watch",
+              "warning",
+              "over"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PendingLimit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "per_day": {
+            "description": "What is left, shared over the rest of the month",
+            "title": "Per Day",
+            "type": "integer"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category_id",
+          "amount",
+          "spent",
+          "level",
+          "per_day",
+          "pending"
+        ],
+        "title": "LimitOut",
+        "type": "object"
+      },
+      "LoanOut": {
+        "properties": {
+          "interest_left": {
+            "title": "Interest Left",
+            "type": "integer"
+          },
+          "next_interest": {
+            "title": "Next Interest",
+            "type": "integer"
+          },
+          "next_principal": {
+            "title": "Next Principal",
+            "type": "integer"
+          },
+          "outstanding": {
+            "title": "Outstanding",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "outstanding",
+          "interest_left",
+          "next_interest",
+          "next_principal"
+        ],
+        "title": "LoanOut",
         "type": "object"
       },
       "LoginIn": {
@@ -312,6 +1003,227 @@
           "by_category"
         ],
         "title": "MonthSummary",
+        "type": "object"
+      },
+      "MoveSource": {
+        "enum": [
+          "manual",
+          "leftover",
+          "round_up"
+        ],
+        "title": "MoveSource",
+        "type": "string"
+      },
+      "PendingLimit": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "effective_at": {
+            "format": "date-time",
+            "title": "Effective At",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "reason",
+          "effective_at"
+        ],
+        "title": "PendingLimit",
+        "type": "object"
+      },
+      "PiggyBanksOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PiggyOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "round_ups": {
+            "description": "This month's round-ups not yet put in a piggy bank",
+            "title": "Round Ups",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "round_ups"
+        ],
+        "title": "PiggyBanksOut",
+        "type": "object"
+      },
+      "PiggyDetails": {
+        "properties": {
+          "monthly": {
+            "default": 0,
+            "description": "Minor units, e.g. paise",
+            "maximum": 10000000000000.0,
+            "minimum": 0.0,
+            "title": "Monthly",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "description": "Minor units, e.g. paise",
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000000000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "PiggyDetails",
+        "type": "object"
+      },
+      "PiggyIn": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "monthly": {
+            "default": 0,
+            "description": "Minor units, e.g. paise",
+            "maximum": 10000000000000.0,
+            "minimum": 0.0,
+            "title": "Monthly",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "description": "Minor units, e.g. paise",
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000000000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "name",
+          "id"
+        ],
+        "title": "PiggyIn",
+        "type": "object"
+      },
+      "PiggyMoveIn": {
+        "properties": {
+          "amount": {
+            "description": "Minor units. Negative takes money out.",
+            "maximum": 10000000000000.0,
+            "minimum": -10000000000000.0,
+            "title": "Amount",
+            "type": "integer"
+          },
+          "id": {
+            "description": "Identifies this move, so a retry is safe",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Note",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/MoveSource",
+            "default": "manual"
+          }
+        },
+        "required": [
+          "id",
+          "amount"
+        ],
+        "title": "PiggyMoveIn",
+        "type": "object"
+      },
+      "PiggyOut": {
+        "properties": {
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "monthly": {
+            "title": "Monthly",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "saved": {
+            "title": "Saved",
+            "type": "integer"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "target",
+          "monthly",
+          "archived",
+          "saved"
+        ],
+        "title": "PiggyOut",
         "type": "object"
       },
       "ProfileUpdate": {
@@ -408,6 +1320,95 @@
         "title": "ReversalIn",
         "type": "object"
       },
+      "SettingsIn": {
+        "properties": {
+          "buffer": {
+            "description": "Minor units, e.g. paise",
+            "maximum": 10000000000000.0,
+            "minimum": 0.0,
+            "title": "Buffer",
+            "type": "integer"
+          },
+          "round_up_to": {
+            "description": "Minor units, e.g. paise",
+            "maximum": 10000000000000.0,
+            "minimum": 0.0,
+            "title": "Round Up To",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "buffer",
+          "round_up_to"
+        ],
+        "title": "SettingsIn",
+        "type": "object"
+      },
+      "SkipIn": {
+        "properties": {
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "due_on"
+        ],
+        "title": "SkipIn",
+        "type": "object"
+      },
+      "StreakDay": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "clean",
+              "ate_out",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "state"
+        ],
+        "title": "StreakDay",
+        "type": "object"
+      },
+      "StreakOut": {
+        "properties": {
+          "best": {
+            "title": "Best",
+            "type": "integer"
+          },
+          "current": {
+            "title": "Current",
+            "type": "integer"
+          },
+          "days": {
+            "description": "The last 14 days, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/StreakDay"
+            },
+            "title": "Days",
+            "type": "array"
+          }
+        },
+        "required": [
+          "current",
+          "best",
+          "days"
+        ],
+        "title": "StreakOut",
+        "type": "object"
+      },
       "TransactionIn": {
         "properties": {
           "account_id": {
@@ -435,6 +1436,32 @@
             ],
             "description": "For expense and income",
             "title": "Category Id"
+          },
+          "commitment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The bill or income it settles",
+            "title": "Commitment Id"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which due date of it",
+            "title": "Due On"
           },
           "id": {
             "description": "Chosen by the client, so a retry cannot create a duplicate",
@@ -522,8 +1549,32 @@
             ],
             "title": "Category Id"
           },
+          "commitment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commitment Id"
+          },
           "currency": {
             "$ref": "#/components/schemas/Currency"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
           },
           "id": {
             "format": "uuid",
@@ -564,7 +1615,9 @@
           "note",
           "account_id",
           "category_id",
-          "to_account_id"
+          "to_account_id",
+          "commitment_id",
+          "due_on"
         ],
         "title": "TransactionOut",
         "type": "object"
@@ -1155,6 +2208,81 @@
         ]
       }
     },
+    "/api/v1/budget": {
+      "get": {
+        "operationId": "get_budget",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Get Budget",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/v1/budget/settings": {
+      "put": {
+        "operationId": "save_budget_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Budget Settings",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
     "/api/v1/categories": {
       "get": {
         "operationId": "list_categories",
@@ -1190,6 +2318,378 @@
         ]
       }
     },
+    "/api/v1/check-ins/{day}": {
+      "put": {
+        "operationId": "check_in",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check In",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/v1/commitments": {
+      "get": {
+        "operationId": "list_commitments",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CommitmentOut"
+                  },
+                  "title": "Response List Commitments",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "List Commitments",
+        "tags": [
+          "planning"
+        ]
+      },
+      "post": {
+        "operationId": "create_commitment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommitmentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommitmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Commitment",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/v1/commitments/{commitment_id}": {
+      "put": {
+        "operationId": "update_commitment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "commitment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Commitment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommitmentDetails"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommitmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Commitment",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/v1/commitments/{commitment_id}/archived": {
+      "put": {
+        "operationId": "archive_commitment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "commitment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Commitment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchivedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommitmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Commitment",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/v1/commitments/{commitment_id}/skip": {
+      "post": {
+        "operationId": "skip_commitment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "commitment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Commitment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkipIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Commitment",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "health",
@@ -1208,6 +2708,472 @@
         "summary": "Health",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/api/v1/limits/{category_id}": {
+      "put": {
+        "description": "Lowering applies at once. Raising or removing needs a reason and waits 24 hours.",
+        "operationId": "change_limit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Category Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LimitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Limit",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/v1/limits/{category_id}/pending": {
+      "delete": {
+        "operationId": "cancel_limit_change",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Category Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Limit Change",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/v1/piggy-banks": {
+      "get": {
+        "operationId": "list_piggy_banks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PiggyBanksOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "List Piggy Banks",
+        "tags": [
+          "planning"
+        ]
+      },
+      "post": {
+        "operationId": "create_piggy_bank",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PiggyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PiggyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Piggy Bank",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/v1/piggy-banks/{piggy_id}": {
+      "put": {
+        "operationId": "update_piggy_bank",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piggy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piggy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PiggyDetails"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PiggyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Piggy Bank",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/v1/piggy-banks/{piggy_id}/close": {
+      "post": {
+        "operationId": "close_piggy_bank",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piggy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piggy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close Piggy Bank",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/v1/piggy-banks/{piggy_id}/moves": {
+      "post": {
+        "operationId": "move_piggy_money",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piggy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piggy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PiggyMoveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PiggyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move Piggy Money",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/v1/streak": {
+      "get": {
+        "operationId": "get_streak",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreakOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Get Streak",
+        "tags": [
+          "planning"
         ]
       }
     },

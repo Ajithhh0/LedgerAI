@@ -16,6 +16,11 @@ Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
 
 
+def minor_unit(currency: str) -> int:
+    """How many minor units make one whole: 100 paise to a rupee, but yen have none."""
+    return {"JPY": 1, "KWD": 1000, "BHD": 1000, "OMR": 1000}.get(currency, 100)
+
+
 class MoneyKind(StrEnum):
     BANK = "bank"
     CASH = "cash"
@@ -68,8 +73,13 @@ class TransactionIn(BaseModel):
     category_id: UUID | None = Field(default=None, description="For expense and income")
     to_account_id: UUID | None = Field(default=None, description="For transfers")
 
+    commitment_id: UUID | None = Field(default=None, description="The bill or income it settles")
+    due_on: date | None = Field(default=None, description="Which due date of it")
+
     @model_validator(mode="after")
     def check_shape(self) -> "TransactionIn":
+        if (self.commitment_id is None) != (self.due_on is None):
+            raise ValueError("commitment_id and due_on go together")
         if self.kind == "transfer":
             if self.to_account_id is None or self.category_id is not None:
                 raise ValueError("A transfer needs to_account_id and no category_id")
@@ -96,6 +106,8 @@ class TransactionOut(BaseModel):
     account_id: UUID
     category_id: UUID | None
     to_account_id: UUID | None
+    commitment_id: UUID | None
+    due_on: date | None
 
 
 class TransactionPage(BaseModel):

@@ -9,6 +9,15 @@ export type MoneyKind = Schemas["MoneyKind"];
 export type Category = Schemas["CategoryOut"];
 export type Transaction = Schemas["TransactionOut"];
 export type TransactionInput = Schemas["TransactionIn"];
+export type Budget = Schemas["BudgetOut"];
+export type Due = Schemas["DueOut"];
+export type Limit = Schemas["LimitOut"];
+export type Commitment = Schemas["CommitmentOut"];
+export type CommitmentKind = Schemas["CommitmentKind"];
+export type CommitmentDetails = Schemas["CommitmentDetails"];
+export type Streak = Schemas["StreakOut"];
+export type PiggyBank = Schemas["PiggyOut"];
+export type MoveSource = Schemas["MoveSource"];
 export type MonthSummary = Schemas["MonthSummary"];
 
 /** A sleeping or unreachable server never answers, so give up rather than hang. */

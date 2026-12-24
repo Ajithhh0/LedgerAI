@@ -1,5 +1,5 @@
 import type { TransactionInput } from "@budget/api-client";
-import { Dexie, type EntityTable } from "dexie";
+import { Dexie, type EntityTable, type Table } from "dexie";
 
 /** An entry saved on this device and not yet confirmed by the server. */
 export interface QueuedEntry {
@@ -15,12 +15,21 @@ export interface QueuedEntry {
   error?: string;
 }
 
+/** A streak answer for one day, waiting to be sent. Answering again replaces it. */
+export interface QueuedCheckIn {
+  userId: string;
+  day: string;
+  ateOut: boolean;
+}
+
 /** Data stored on this device: the queue, and the last server data seen for offline use. */
 export const localDb = new Dexie("budget-planner") as Dexie & {
   queue: EntityTable<QueuedEntry, "id">;
+  checkIns: Table<QueuedCheckIn, [string, string]>;
   cache: EntityTable<{ key: string; value: string }, "key">;
 };
 localDb.version(1).stores({ queue: "id, [userId+queuedAt]", cache: "key" });
+localDb.version(2).stores({ checkIns: "[userId+day], userId" });
 
 export const cacheStorage = {
   getItem: async (key: string) => (await localDb.cache.get(key))?.value ?? null,

@@ -7,7 +7,7 @@ import { CloudAlert, CloudUpload } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { localDb, type QueuedEntry } from "@/lib/local-db";
+import { localDb, type QueuedCheckIn, type QueuedEntry } from "@/lib/local-db";
 import { meQuery, refreshLedger } from "@/lib/queries";
 import { syncQueue } from "@/lib/queue";
 
@@ -29,6 +29,15 @@ export function useQueued(): QueuedEntry[] {
   return items ?? [];
 }
 
+/** Streak answers waiting on this device. */
+export function useQueuedCheckIns(): QueuedCheckIn[] {
+  const { data: user } = useQuery(meQuery);
+  const userId = user?.id;
+  return (
+    useLiveQuery(() => (userId ? localDb.checkIns.where({ userId }).toArray() : []), [userId]) ?? []
+  );
+}
+
 export function useSync() {
   const client = useQueryClient();
   const { data: user } = useQuery(meQuery);
@@ -46,8 +55,9 @@ export function SyncStatus() {
   const queued = useQueued();
   const sync = useSync();
   const [busy, setBusy] = useState(false);
-  const waiting = queued.filter((item) => !item.error).length;
-  const refused = queued.length - waiting;
+  const checkIns = useQueuedCheckIns().length;
+  const refused = queued.filter((item) => item.error).length;
+  const waiting = queued.length - refused + checkIns;
 
   useEffect(() => {
     const whenVisible = () => {
@@ -71,7 +81,7 @@ export function SyncStatus() {
 
   return (
     <AnimatePresence initial={false}>
-      {queued.length > 0 && (
+      {waiting + refused > 0 && (
         <motion.div
           role="status"
           initial={{ height: 0, opacity: 0 }}

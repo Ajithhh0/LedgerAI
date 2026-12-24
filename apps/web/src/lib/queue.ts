@@ -32,8 +32,36 @@ async function send(item: QueuedEntry) {
   }
 }
 
-/** Sends everything waiting, oldest first. Returns how many were saved. */
-export function syncQueue(userId: string): Promise<number> {
+/** Sends everything waiting. Returns how many were saved. */
+export async function syncQueue(userId: string): Promise<number> {
+  return (await syncEntries(userId)) + (await syncCheckIns(userId));
+}
+
+function syncCheckIns(userId: string): Promise<number> {
+  return withLock(async () => {
+    let saved = 0;
+    for (const { day, ateOut } of await localDb.checkIns.where({ userId }).toArray()) {
+      try {
+        const params = { path: { day } };
+        await unwrap(api.PUT("/api/v1/check-ins/{day}", { params, body: { ate_out: ateOut } }));
+        saved += 1;
+      } catch (error) {
+        // Refused means it's too old to count now, so there's nothing left to fix.
+        if (!(error instanceof ApiError) || !error.refused) break;
+      }
+      // Unless it was answered differently while being sent.
+      const key: [string, string] = [userId, day];
+      await localDb.transaction("rw", localDb.checkIns, async () => {
+        const latest = await localDb.checkIns.get(key);
+        if (latest?.ateOut === ateOut) await localDb.checkIns.delete(key);
+      });
+    }
+    return saved;
+  });
+}
+
+/** Oldest first, so a later entry never arrives before one it may depend on. */
+function syncEntries(userId: string): Promise<number> {
   return withLock(async () => {
     const items = await localDb.queue
       .where("[userId+queuedAt]")

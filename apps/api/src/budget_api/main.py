@@ -9,6 +9,7 @@ from budget_api.auth.router import router as auth_router
 from budget_api.core.db import Db
 from budget_api.core.errors import ErrorBody, install_error_handler
 from budget_api.ledger.router import router as ledger_router
+from budget_api.planning.router import router as planning_router
 
 CLIENT_HEADER = "x-budget-client"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
@@ -44,6 +45,7 @@ async def block_cross_site_writes(
 api = APIRouter(prefix="/api/v1")
 api.include_router(auth_router)
 api.include_router(ledger_router)
+api.include_router(planning_router)
 
 
 @api.get("/health", tags=["system"])

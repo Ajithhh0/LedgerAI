@@ -1,7 +1,7 @@
 # Budget Planner
 
-A strict monthly budget planner you host yourself. Early development: accounts, entries and
-offline use on your phone work; budgets, bills and statement import are being built.
+A strict monthly budget planner you host yourself. Early development: accounts, budgets, bills,
+EMIs, streaks, piggy banks and offline use on your phone work; statement import is next.
 
 ## Run it
 
@@ -37,6 +37,17 @@ time the app is open and can reach the computer. `tailscale serve reset` undoes 
 - Entries are never changed or deleted. An edit posts a reversal and a new entry.
 - Amounts are whole paise. Balances and totals are always calculated from the entries.
 - Each entry has an id chosen by the device, so sending it twice records it once.
+
+## How the budget is worked out
+
+- **Safe to spend today** is what you hold, minus card dues, bills and EMIs due before payday,
+  piggy banks and your safety buffer, shared over the days until payday. Overspend today and
+  every day left gets less.
+- **Budgets** warn at 70% and 90%, and before an entry goes over. Lowering one is instant.
+  Raising or removing one needs a written reason and takes effect after 24 hours.
+- **The streak** counts days you confirm you didn't eat out. Recorded takeout always breaks it;
+  tea and snacks don't.
+- **Piggy banks** set money aside inside your own accounts. Nothing is moved at your bank.
 
 ## Layout
 

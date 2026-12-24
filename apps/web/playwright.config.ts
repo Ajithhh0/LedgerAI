@@ -26,7 +26,7 @@ export default defineConfig({
     },
     {
       command: "pnpm build && pnpm start --port 3100",
-      env: { API_URL: "http://127.0.0.1:8100" },
+      env: { API_URL: "http://127.0.0.1:8100", NEXT_DIST_DIR: ".next-e2e" },
       url: "http://localhost:3100/login",
       timeout: 180_000,
     },

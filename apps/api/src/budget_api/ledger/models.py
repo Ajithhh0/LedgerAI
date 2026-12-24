@@ -83,6 +83,14 @@ class Transaction(Base):
         ForeignKeyConstraint(
             ["user_id", "reverses_id"], ["transactions.user_id", "transactions.id"]
         ),
+        CheckConstraint("(commitment_id IS NULL) = (due_on IS NULL)", name="settles_a_due_date"),
+        ForeignKeyConstraint(
+            ["user_id", "commitment_id"],
+            ["commitments.user_id", "commitments.id"],
+            deferrable=True,
+            initially="DEFERRED",
+        ),
+        Index("ix_transactions_commitment", "commitment_id"),
         Index("ix_transactions_user_listing", "user_id", "occurred_on", "created_at", "id"),
     )
 
@@ -94,6 +102,9 @@ class Transaction(Base):
     note: Mapped[str] = mapped_column(String(200), default="")
     currency: Mapped[str] = mapped_column(String(3))
     reverses_id: Mapped[UUID | None]
+    # The bill, EMI or income this settles, and which of its due dates.
+    commitment_id: Mapped[UUID | None]
+    due_on: Mapped[date | None]
     # Wall clock, not transaction start, so entries saved together keep their order.
     created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
 

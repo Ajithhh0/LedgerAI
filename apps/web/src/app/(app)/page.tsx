@@ -4,62 +4,106 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ChevronRight, Wallet } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
+import { AllowanceCard } from "@/components/allowance";
+import { DueList, useDues } from "@/components/dues";
 import { EmptyState } from "@/components/empty-state";
 import { EntryRow, QueuedRows } from "@/components/entry-row";
+import { AddEntryButton } from "@/components/entry-sheet";
 import { categoryIcon } from "@/components/icons";
+import { LimitMeter } from "@/components/limit-meter";
 import { Page } from "@/components/page";
+import { CheckInPrompt } from "@/components/streak";
 import { useQueued } from "@/components/sync";
 import { Button } from "@/components/ui/button";
-import { monthLabel } from "@/lib/dates";
-import { formatMoney } from "@/lib/money";
+import { useMoney } from "@/hooks/use-money";
+import { addDays, monthLabel, todayIn } from "@/lib/dates";
 import {
   accountsQuery,
+  budgetQuery,
   categoriesQuery,
   meQuery,
   summaryQuery,
   transactionsQuery,
 } from "@/lib/queries";
 
-function Balances() {
+const sectionLink =
+  "flex min-h-11 items-center text-base text-primary underline-offset-4 hover:underline";
+
+function LimitWarnings() {
+  const { data: budget } = useQuery(budgetQuery);
+  const pressing = budget?.limits.filter(({ level }) => level !== "ok") ?? [];
+  if (!pressing.length) return null;
+  return (
+    <section>
+      <h2 className="mb-3 flex items-center justify-between text-lg font-medium">
+        Watch these
+        <Link href="/budget" className={sectionLink}>
+          All budgets
+        </Link>
+      </h2>
+      <ul className="space-y-5">
+        {pressing.map((limit) => (
+          <li key={limit.category_id}>
+            <LimitMeter limit={limit} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function DueSoon() {
   const { data: user } = useQuery(meQuery);
+  const dues = useDues(addDays(todayIn(user?.timezone ?? "Asia/Kolkata"), 7));
+  if (!dues.length) return null;
+  return (
+    <section>
+      <h2 className="flex items-center justify-between text-lg font-medium">
+        Due this week
+        <Link href="/budget" className={sectionLink}>
+          All
+        </Link>
+      </h2>
+      <DueList dues={dues} />
+    </section>
+  );
+}
+
+function Balances() {
   const { data: accounts = [] } = useQuery(accountsQuery);
-  const money = (minor: number) => formatMoney(minor, user?.currency ?? "INR");
+  const { money } = useMoney();
   const total = (isCard: boolean) =>
     accounts
       .filter((account) => (account.kind === "card") === isCard)
       .reduce((sum, { balance }) => sum + balance, 0);
-  const held = total(false);
   const cards = total(true);
 
   return (
     <Link
       href="/accounts"
-      className="group block rounded-2xl bg-primary p-6 text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="group flex min-h-16 items-center gap-3 rounded-2xl border bg-card px-5 py-4 transition-colors outline-none hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      <span className="flex items-center justify-between">
-        After card dues
-        <ChevronRight
-          className="size-5 transition-transform group-hover:translate-x-0.5"
-          aria-hidden
-        />
+      <span className="flex-1 tabular-nums">
+        <span className="font-medium">{money(total(false))}</span> in bank and cash
+        {cards < 0 && (
+          <>
+            , <span className="font-medium">{money(-cards)}</span> owed on cards
+          </>
+        )}
       </span>
-      <strong className="mt-1 block text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">
-        {money(held + cards)}
-      </strong>
-      <span className="mt-3 block tabular-nums">
-        {money(held)} in bank and cash
-        {cards < 0 && `, ${money(-cards)} owed on cards`}
-      </span>
+      <ChevronRight
+        className="size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+        aria-label="Accounts"
+      />
     </Link>
   );
 }
 
 function MonthSpending() {
-  const { data: user } = useQuery(meQuery);
   const { data: summary } = useQuery(summaryQuery);
   const { data: categories = [] } = useQuery(categoriesQuery);
+  const { money } = useMoney();
   if (!summary?.by_category.length) return null;
-  const money = (minor: number) => formatMoney(minor, user?.currency ?? "INR");
   const largest = summary.by_category[0].amount;
 
   return (
@@ -104,10 +148,7 @@ function Recent() {
     <section>
       <h2 className="mb-2 flex items-center justify-between text-lg font-medium">
         Recent
-        <Link
-          href="/activity"
-          className="flex min-h-11 items-center text-base text-primary underline-offset-4 hover:underline"
-        >
+        <Link href="/activity" className={sectionLink}>
           See all
         </Link>
       </h2>
@@ -122,9 +163,13 @@ function Recent() {
 export default function TodayPage() {
   const { data: user } = useQuery(meQuery);
   const { data: accounts } = useQuery(accountsQuery);
+  const started = !!accounts?.length;
   return (
-    <Page title={`Hello, ${user?.display_name ?? ""}`}>
-      {accounts?.length === 0 ? (
+    <Page
+      title={`Hello, ${user?.display_name ?? ""}`}
+      action={started ? <AddEntryButton /> : undefined}
+    >
+      {accounts && !started && (
         <div className="space-y-5">
           <EmptyState icon={Wallet} title="Start with your accounts">
             Add your bank account, your cards and any cash you keep, with what is in each right now.
@@ -133,14 +178,19 @@ export default function TodayPage() {
             <Link href="/accounts">Add an account</Link>
           </Button>
         </div>
-      ) : (
-        accounts && (
-          <div className="space-y-10">
+      )}
+      {started && (
+        <div className="space-y-10">
+          <div className="space-y-4">
+            <AllowanceCard />
+            <CheckInPrompt />
             <Balances />
-            <MonthSpending />
-            <Recent />
           </div>
-        )
+          <LimitWarnings />
+          <DueSoon />
+          <MonthSpending />
+          <Recent />
+        </div>
       )}
     </Page>
   );

@@ -2,6 +2,7 @@
 
 import type { Transaction, TransactionInput } from "@budget/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import {
   createContext,
@@ -12,39 +13,70 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
-import { Choice } from "@/components/choice";
+import { CheckRow, Choice } from "@/components/choice";
 import { accountIcons, categoryIcon } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
-import { useSync } from "@/components/sync";
+import { useQueued, useSync } from "@/components/sync";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, unwrap } from "@/lib/api";
-import { todayIn } from "@/lib/dates";
+import { shortDate, todayIn } from "@/lib/dates";
 import { currencySymbol, formatMoney, moneyToInput, parseMoney } from "@/lib/money";
-import { accountsQuery, categoriesQuery, meQuery, refreshLedger } from "@/lib/queries";
+import { accountsQuery, budgetQuery, categoriesQuery, meQuery, refreshLedger } from "@/lib/queries";
 import { changeQueued, enqueue } from "@/lib/queue";
+import { cn } from "@/lib/utils";
 
-/** What the sheet is editing. Nothing for a new entry. */
+type EntryFields = Pick<
+  Transaction | TransactionInput,
+  | "amount"
+  | "occurred_on"
+  | "note"
+  | "account_id"
+  | "category_id"
+  | "to_account_id"
+  | "commitment_id"
+  | "due_on"
+> & { kind: TransactionInput["kind"] };
+
+/** An existing entry to edit. */
 export interface EntryTarget {
-  entry: Pick<
-    Transaction | TransactionInput,
-    "id" | "amount" | "occurred_on" | "note" | "account_id" | "category_id" | "to_account_id"
-  > & { kind: TransactionInput["kind"] };
+  entry: EntryFields & { id: string };
   /** The id in the local queue, if it hasn't reached the server. */
   queuedId?: string;
 }
 
-const EntrySheetContext = createContext<(target?: EntryTarget) => void>(() => {});
+interface SheetRequest {
+  target?: EntryTarget;
+  /** Starting values for a new entry. */
+  preset?: Partial<EntryFields>;
+}
+
+const EntrySheetContext = createContext<(request: SheetRequest) => void>(() => {});
 export const useEntrySheet = () => useContext(EntrySheetContext);
+
+/** Beside the heading on wide screens, within thumb's reach on phones. */
+export function AddEntryButton() {
+  const showEntry = useEntrySheet();
+  return (
+    <Button
+      size="lg"
+      onClick={() => showEntry({})}
+      className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-10 h-14 rounded-full px-6 text-base shadow-lg shadow-primary/25 md:static md:h-11 md:px-5 md:shadow-none"
+    >
+      <Plus className="size-5" aria-hidden />
+      Add entry
+    </Button>
+  );
+}
 
 export function EntrySheetProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const [target, setTarget] = useState<EntryTarget>();
+  const [{ target, preset }, setRequest] = useState<SheetRequest>({});
   // A new key per opening gives each entry a fresh form.
   const [opening, setOpening] = useState(0);
-  const show = useCallback((next?: EntryTarget) => {
-    setTarget(next);
+  const show = useCallback((request: SheetRequest) => {
+    setRequest(request);
     setOpening((count) => count + 1);
     setOpen(true);
   }, []);
@@ -54,7 +86,7 @@ export function EntrySheetProvider({ children }: { children: ReactNode }) {
     <EntrySheetContext value={show}>
       {children}
       <Sheet open={open} onClose={close} title={target ? "Edit entry" : "Add entry"}>
-        <EntryForm key={opening} target={target} onDone={close} />
+        <EntryForm key={opening} target={target} preset={preset} onDone={close} />
       </Sheet>
     </EntrySheetContext>
   );
@@ -84,27 +116,28 @@ async function applyChange(
   }
 }
 
-function EntryForm({ target, onDone }: { target?: EntryTarget; onDone: () => void }) {
+function EntryForm({ target, preset, onDone }: SheetRequest & { onDone: () => void }) {
   const client = useQueryClient();
   const sync = useSync();
   const { data: user } = useQuery(meQuery);
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: categories = [] } = useQuery(categoriesQuery);
-  const initial = target?.entry;
+  const { data: budget } = useQuery(budgetQuery);
+  const queued = useQueued();
+  const initial: Partial<EntryFields> | undefined = target?.entry ?? preset;
   const currency = user?.currency ?? "INR";
   const today = todayIn(user?.timezone ?? "Asia/Kolkata");
 
   // Closed accounts stay available on the entries that already use them.
   const usable = accounts.filter(
-    ({ id, archived }) =>
-      !archived || id === initial?.account_id || id === initial?.to_account_id,
+    ({ id, archived }) => !archived || id === initial?.account_id || id === initial?.to_account_id,
   );
 
   // One id for this form, so pressing save again after a lost answer is still one entry.
   const [id] = useState(() => crypto.randomUUID());
   const [kind, setKind] = useState<TransactionInput["kind"]>(initial?.kind ?? "expense");
   const [amountText, setAmountText] = useState(
-    initial ? moneyToInput(initial.amount, currency) : "",
+    initial?.amount ? moneyToInput(initial.amount, currency) : "",
   );
   const [categoryId, setCategoryId] = useState(initial?.category_id ?? undefined);
   const [chosenAccount, setAccountId] = useState(
@@ -113,10 +146,33 @@ function EntryForm({ target, onDone }: { target?: EntryTarget; onDone: () => voi
   const [toAccountId, setToAccountId] = useState(initial?.to_account_id ?? undefined);
   const [date, setDate] = useState(initial?.occurred_on ?? today);
   const [note, setNote] = useState(initial?.note ?? "");
+  const [settles, setSettles] = useState(
+    initial?.commitment_id && initial.due_on
+      ? { commitment_id: initial.commitment_id, due_on: initial.due_on }
+      : undefined,
+  );
   const [problem, setProblem] = useState<string>();
 
   const accountId = (usable.find(({ id }) => id === chosenAccount) ?? usable[0])?.id;
   const amount = parseMoney(amountText, currency);
+
+  // Planned payments this entry could be, so a bill is never held back after it's paid.
+  const seen = new Set<string>();
+  const plans = (budget?.dues ?? []).filter((due) => {
+    const fits = due.category_id === categoryId && (due.kind === "income") === (kind === "income");
+    // Dues come in date order, so this keeps the earliest of each.
+    if (!fits || seen.has(due.commitment_id)) return false;
+    seen.add(due.commitment_id);
+    return true;
+  });
+  const alreadySettles =
+    target && initial?.commitment_id && categoryId === initial.category_id
+      ? initial.commitment_id
+      : undefined;
+  const settlement =
+    settles && (settles.commitment_id === alreadySettles || seen.has(settles.commitment_id))
+      ? settles
+      : undefined;
 
   const save = useMutation({
     networkMode: "always", // saving works offline
@@ -179,8 +235,28 @@ function EntryForm({ target, onDone }: { target?: EntryTarget; onDone: () => voi
       account_id: accountId,
       category_id: kind === "transfer" ? null : categoryId,
       to_account_id: kind === "transfer" ? toAccountId : null,
+      commitment_id: settlement?.commitment_id ?? null,
+      due_on: settlement?.due_on ?? null,
     });
   };
+
+  const limit = budget?.limits.find((item) => item.category_id === categoryId);
+  let limitLeft: number | undefined;
+  if (kind === "expense" && limit && date.slice(0, 7) === budget?.today.slice(0, 7)) {
+    const inThisLimit = (entry: EntryFields) =>
+      entry.kind === "expense" &&
+      entry.category_id === categoryId &&
+      entry.occurred_on.slice(0, 7) === date.slice(0, 7);
+    const waiting = queued
+      .filter((item) => !item.error && item.id !== target?.queuedId)
+      .map((item) => (item.change?.type === "replace" ? item.change.entry : item.entry))
+      .filter(inThisLimit)
+      .reduce((sum, entry) => sum + entry.amount, 0);
+    // The version being edited is already counted in what was spent.
+    const own = target && !target.queuedId && inThisLimit(target.entry) ? target.entry.amount : 0;
+    limitLeft = limit.amount - limit.spent - waiting + own;
+  }
+  const overBy = limitLeft === undefined ? 0 : (amount ?? 0) - limitLeft;
 
   const accountOptions = usable.map(({ id, name, kind }) => ({
     value: id,
@@ -199,6 +275,7 @@ function EntryForm({ target, onDone }: { target?: EntryTarget; onDone: () => voi
         onChange={(next) => {
           setKind(next);
           setCategoryId(undefined);
+          setSettles(undefined);
         }}
       />
       <div>
@@ -216,7 +293,7 @@ function EntryForm({ target, onDone }: { target?: EntryTarget; onDone: () => voi
             inputMode="decimal"
             autoComplete="off"
             placeholder="0"
-            autoFocus={!target}
+            autoFocus={!target && !preset}
             className="w-full min-w-0 bg-transparent py-1 text-5xl font-semibold tracking-tight tabular-nums outline-none placeholder:text-muted-foreground/40"
           />
         </div>
@@ -231,6 +308,35 @@ function EntryForm({ target, onDone }: { target?: EntryTarget; onDone: () => voi
           onChange={setCategoryId}
         />
       )}
+      {limit && limitLeft !== undefined && (
+        <p
+          role="status"
+          className={cn(
+            "rounded-xl bg-secondary px-4 py-3 text-secondary-foreground",
+            overBy > 0 && "bg-destructive/10 font-medium text-destructive",
+          )}
+        >
+          {overBy > 0
+            ? `This puts you ${formatMoney(overBy, currency)} over your ${formatMoney(limit.amount, currency)} budget this month.`
+            : `${formatMoney(limitLeft, currency)} left of ${formatMoney(limit.amount, currency)} this month.`}
+        </p>
+      )}
+      {alreadySettles && !seen.has(alreadySettles) && (
+        <CheckRow checked={!!settlement} onChange={(on) => setSettles(on ? settles : undefined)}>
+          Counts as a planned payment
+        </CheckRow>
+      )}
+      {plans.map((due) => (
+        <CheckRow
+          key={due.commitment_id}
+          checked={settlement?.commitment_id === due.commitment_id}
+          onChange={(on) =>
+            setSettles(on ? { commitment_id: due.commitment_id, due_on: due.due_on } : undefined)
+          }
+        >
+          This is {due.name}, due {shortDate(due.due_on)}
+        </CheckRow>
+      ))}
       <Choice
         label={{ expense: "Paid from", income: "Received in", transfer: "From" }[kind]}
         options={accountOptions}

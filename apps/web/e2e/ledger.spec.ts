@@ -6,6 +6,7 @@ test("spending on a card, paying its bill, then fixing a mistake", async ({ page
   await addAccount(page, "Bank account", "Federal Bank", "50000");
   await addAccount(page, "Credit card", "SBI Octane", "1000");
 
+  await page.goto("/activity");
   await addEntry(page, {
     amount: "450.50",
     choices: { Category: "Takeout & eating out", "Paid from": "SBI Octane" },
@@ -14,6 +15,7 @@ test("spending on a card, paying its bill, then fixing a mistake", async ({ page
     amount: "1450.50",
     choices: { Type: "Moved", From: "Federal Bank", To: "SBI Octane" },
   });
+  await page.goto("/accounts");
   await expect(page.getByRole("button", { name: /Federal Bank/ })).toContainText("₹48,549.50");
   await expect(page.getByRole("button", { name: /SBI Octane/ })).toContainText("₹0");
 

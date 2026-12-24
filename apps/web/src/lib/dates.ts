@@ -8,12 +8,19 @@ export const todayIn = (timezone: string) =>
     day: "2-digit",
   }).format(new Date());
 
+/** The hour now, 0 to 23, where the user is. */
+export const hourIn = (timezone: string) =>
+  Number(
+    new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit" }).format(new Date()),
+  );
+
 const utc = (day: string) => new Date(`${day}T00:00:00Z`);
 
 export function dayLabel(day: string, today: string): string {
   const daysAgo = Math.round((utc(today).getTime() - utc(day).getTime()) / 86_400_000);
   if (daysAgo === 0) return "Today";
   if (daysAgo === 1) return "Yesterday";
+  if (daysAgo === -1) return "Tomorrow";
   return new Intl.DateTimeFormat("en-IN", {
     timeZone: "UTC",
     weekday: "short",
@@ -22,6 +29,20 @@ export function dayLabel(day: string, today: string): string {
     year: day.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
   }).format(utc(day));
 }
+
+export const addDays = (day: string, count: number) =>
+  new Date(utc(day).getTime() + count * 86_400_000).toISOString().slice(0, 10);
+
+/** "1 Jan", for dates that are always close by. */
+export const shortDate = (day: string) =>
+  new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "numeric", month: "short" })
+    .format(utc(day))
+    .replace(" ", "\u00a0"); // never split over two lines
+
+export const monthAndYear = (day: string) =>
+  new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", month: "long", year: "numeric" }).format(
+    utc(day),
+  );
 
 export const monthLabel = (month: string) =>
   new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", month: "long" }).format(utc(`${month}-01`));

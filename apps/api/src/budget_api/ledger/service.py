@@ -1,16 +1,16 @@
 """The only code that writes money. Everything else goes through these functions."""
 
 from collections.abc import Iterable
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from uuid import UUID, uuid5
-from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session
 
 from budget_api.auth.models import User
 from budget_api.auth.schemas import Currency
+from budget_api.core.clock import today_in
 from budget_api.core.errors import AppError
 from budget_api.ledger.models import (
     MONEY_KINDS,
@@ -20,6 +20,7 @@ from budget_api.ledger.models import (
     Transaction,
     TransactionKind,
 )
+from budget_api.ledger.queries import is_live
 from budget_api.ledger.schemas import (
     AccountIn,
     AccountOut,
@@ -32,6 +33,7 @@ from budget_api.ledger.schemas import (
     TransactionOut,
     TransactionPage,
 )
+from budget_api.planning.commitments import check_settlement
 
 Lines = list[tuple[UUID, int]]
 
@@ -41,7 +43,7 @@ ID_REUSED = AppError(409, "id_reused", "This entry was already saved with differ
 
 
 def today_for(user: User) -> date:
-    return datetime.now(ZoneInfo(user.timezone)).date()
+    return today_in(user.timezone)
 
 
 # --- Posting -----------------------------------------------------------------------------
@@ -53,6 +55,8 @@ def _matches(tx: Transaction, wanted: Transaction, lines: Lines) -> bool:
         and tx.occurred_on == wanted.occurred_on
         and tx.note == wanted.note
         and tx.reverses_id == wanted.reverses_id
+        and tx.commitment_id == wanted.commitment_id
+        and tx.due_on == wanted.due_on
         and sorted((p.account_id, p.amount) for p in tx.postings) == sorted(lines)
     )
 
@@ -73,6 +77,8 @@ def _post(
     lines: Lines,
     note: str = "",
     reverses_id: UUID | None = None,
+    commitment_id: UUID | None = None,
+    due_on: date | None = None,
 ) -> Transaction:
     """Record a transaction once. Sending the same one again returns the first."""
     tx = Transaction(
@@ -83,6 +89,8 @@ def _post(
         note=note,
         currency=user.currency,
         reverses_id=reverses_id,
+        commitment_id=commitment_id,
+        due_on=due_on,
     )
     if existing := _find(db, user, id):
         if _matches(existing, tx, lines):
@@ -132,6 +140,9 @@ def _check_date(user: User, occurred_on: date) -> None:
 
 def record(db: Session, user: User, data: TransactionIn) -> TransactionOut:
     _check_date(user, data.occurred_on)
+    # A retry is already settled by its own first attempt, so only new entries are checked.
+    if data.commitment_id and data.due_on and _find(db, user, data.id) is None:
+        check_settlement(db, user, data.commitment_id, data.due_on, data.kind)
     tx = _post(
         db,
         user,
@@ -140,6 +151,8 @@ def record(db: Session, user: User, data: TransactionIn) -> TransactionOut:
         occurred_on=data.occurred_on,
         note=data.note,
         lines=_lines(db, user, data),
+        commitment_id=data.commitment_id,
+        due_on=data.due_on,
     )
     return _present(db, user, [tx])[0]
 
@@ -344,6 +357,8 @@ def _present(db: Session, user: User, transactions: list[Transaction]) -> list[T
                 account_id=account.account_id,
                 category_id=other.account_id if has_category else None,
                 to_account_id=other.account_id if is_transfer else None,
+                commitment_id=tx.commitment_id,
+                due_on=tx.due_on,
             )
         )
     return result
@@ -353,13 +368,8 @@ def list_transactions(
     db: Session, user: User, *, cursor: UUID | None, limit: int
 ) -> TransactionPage:
     """Newest first, leaving out cancelled entries and the reversals that cancelled them."""
-    reversal = aliased(Transaction)
     order = (Transaction.occurred_on, Transaction.created_at, Transaction.id)
-    query = select(Transaction).where(
-        Transaction.user_id == user.id,
-        Transaction.kind != TransactionKind.REVERSAL,
-        ~select(reversal.id).where(reversal.reverses_id == Transaction.id).exists(),
-    )
+    query = select(Transaction).where(Transaction.user_id == user.id, is_live())
     if cursor is not None:
         after = _find(db, user, cursor)
         if after is None:

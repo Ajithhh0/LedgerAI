@@ -30,7 +30,7 @@ export async function addEntry(
   page: Page,
   { amount, choices, note }: { amount: string; choices: Record<string, string>; note?: string },
 ) {
-  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: "Add entry" }).click();
   const sheet = page.getByRole("dialog");
   await sheet.getByLabel("Amount").fill(amount);
   for (const [group, option] of Object.entries(choices)) {

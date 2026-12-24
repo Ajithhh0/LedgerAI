@@ -16,6 +16,26 @@ export const summaryQuery = queryOptions({
   queryFn: () => unwrap(api.GET("/api/v1/summary")),
 });
 
+export const budgetQuery = queryOptions({
+  queryKey: ["ledger", "budget"],
+  queryFn: () => unwrap(api.GET("/api/v1/budget")),
+});
+
+export const commitmentsQuery = queryOptions({
+  queryKey: ["ledger", "commitments"],
+  queryFn: () => unwrap(api.GET("/api/v1/commitments")),
+});
+
+export const streakQuery = queryOptions({
+  queryKey: ["ledger", "streak"],
+  queryFn: () => unwrap(api.GET("/api/v1/streak")),
+});
+
+export const piggyBanksQuery = queryOptions({
+  queryKey: ["ledger", "piggy-banks"],
+  queryFn: () => unwrap(api.GET("/api/v1/piggy-banks")),
+});
+
 export const transactionsQuery = infiniteQueryOptions({
   queryKey: ["ledger", "transactions"],
   queryFn: ({ pageParam }) =>

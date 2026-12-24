@@ -125,6 +125,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Budget */
+        get: operations["get_budget"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/budget/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Budget Settings */
+        put: operations["save_budget_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/categories": {
         parameters: {
             query?: never;
@@ -142,6 +176,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/check-ins/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Check In */
+        put: operations["check_in"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commitments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Commitments */
+        get: operations["list_commitments"];
+        put?: never;
+        /** Create Commitment */
+        post: operations["create_commitment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commitments/{commitment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Commitment */
+        put: operations["update_commitment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commitments/{commitment_id}/archived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Archive Commitment */
+        put: operations["archive_commitment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commitments/{commitment_id}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Skip Commitment */
+        post: operations["skip_commitment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -151,6 +271,129 @@ export interface paths {
         };
         /** Health */
         get: operations["health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/limits/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Limit
+         * @description Lowering applies at once. Raising or removing needs a reason and waits 24 hours.
+         */
+        put: operations["change_limit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/limits/{category_id}/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel Limit Change */
+        delete: operations["cancel_limit_change"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/piggy-banks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Piggy Banks */
+        get: operations["list_piggy_banks"];
+        put?: never;
+        /** Create Piggy Bank */
+        post: operations["create_piggy_bank"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/piggy-banks/{piggy_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Piggy Bank */
+        put: operations["update_piggy_bank"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/piggy-banks/{piggy_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close Piggy Bank */
+        post: operations["close_piggy_bank"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/piggy-banks/{piggy_id}/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move Piggy Money */
+        post: operations["move_piggy_money"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/streak": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Streak */
+        get: operations["get_streak"];
         put?: never;
         post?: never;
         delete?: never;
@@ -279,6 +522,55 @@ export interface components {
             /** Name */
             name?: string | null;
         };
+        /** AllowanceOut */
+        AllowanceOut: {
+            /** Bills */
+            bills: number;
+            /** Buffer */
+            buffer: number;
+            /** Card Dues */
+            card_dues: number;
+            /** Daily */
+            daily: number;
+            /** Days */
+            days: number;
+            /**
+             * Free
+             * @description Left after everything is held back. Negative when short.
+             */
+            free: number;
+            /** Held */
+            held: number;
+            /**
+             * Left Today
+             * @description Negative when today's share is overspent
+             */
+            left_today: number;
+            /** Payday Late */
+            payday_late: boolean;
+            /**
+             * Payday Name
+             * @description None when no income is set up
+             */
+            payday_name: string | null;
+            /** Piggy Planned */
+            piggy_planned: number;
+            /** Piggy Saved */
+            piggy_saved: number;
+            /** Spent Today */
+            spent_today: number;
+            /**
+             * Until
+             * Format: date
+             * @description The day the money has to last until
+             */
+            until: string;
+        };
+        /** ArchivedIn */
+        ArchivedIn: {
+            /** Archived */
+            archived: boolean;
+        };
         /** BalanceIn */
         BalanceIn: {
             /**
@@ -292,6 +584,21 @@ export interface components {
              * @description Identifies this correction, so a retry is safe
              */
             id: string;
+        };
+        /** BudgetOut */
+        BudgetOut: {
+            allowance: components["schemas"]["AllowanceOut"];
+            /** Dues */
+            dues: components["schemas"]["DueOut"][];
+            /** Limits */
+            limits: components["schemas"]["LimitOut"][];
+            /** Round Up To */
+            round_up_to: number;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
         };
         /** CategoryOut */
         CategoryOut: {
@@ -320,12 +627,208 @@ export interface components {
              */
             category_id: string;
         };
+        /** CheckInIn */
+        CheckInIn: {
+            /** Ate Out */
+            ate_out: boolean;
+        };
+        /** CommitmentDetails */
+        CommitmentDetails: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /**
+             * Amount
+             * @description Minor units, e.g. paise
+             */
+            amount: number;
+            /**
+             * Annual Rate Bp
+             * @description For EMIs: yearly interest in hundredths of a percent
+             */
+            annual_rate_bp?: number | null;
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /**
+             * Every Months
+             * @default 1
+             * @enum {integer}
+             */
+            every_months: 1 | 2 | 3 | 6 | 12;
+            /**
+             * First Due On
+             * Format: date
+             * @description The next due date, from which later ones follow
+             */
+            first_due_on: string;
+            /**
+             * Installments
+             * @description For EMIs: how many are left, counting the first due date
+             */
+            installments?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Principal
+             * @description For EMIs: still owed today
+             */
+            principal?: number | null;
+        };
+        /** CommitmentIn */
+        CommitmentIn: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /**
+             * Amount
+             * @description Minor units, e.g. paise
+             */
+            amount: number;
+            /**
+             * Annual Rate Bp
+             * @description For EMIs: yearly interest in hundredths of a percent
+             */
+            annual_rate_bp?: number | null;
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /**
+             * Every Months
+             * @default 1
+             * @enum {integer}
+             */
+            every_months: 1 | 2 | 3 | 6 | 12;
+            /**
+             * First Due On
+             * Format: date
+             * @description The next due date, from which later ones follow
+             */
+            first_due_on: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Installments
+             * @description For EMIs: how many are left, counting the first due date
+             */
+            installments?: number | null;
+            kind: components["schemas"]["CommitmentKind"];
+            /** Name */
+            name: string;
+            /**
+             * Principal
+             * @description For EMIs: still owed today
+             */
+            principal?: number | null;
+        };
+        /**
+         * CommitmentKind
+         * @enum {string}
+         */
+        CommitmentKind: "bill" | "emi" | "income";
+        /** CommitmentOut */
+        CommitmentOut: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Amount */
+            amount: number;
+            /** Annual Rate Bp */
+            annual_rate_bp: number | null;
+            /** Archived */
+            archived: boolean;
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /** Ends On */
+            ends_on: string | null;
+            /**
+             * Every Months
+             * @enum {integer}
+             */
+            every_months: 1 | 2 | 3 | 6 | 12;
+            /**
+             * First Due On
+             * Format: date
+             */
+            first_due_on: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Installments */
+            installments: number | null;
+            /** Installments Left */
+            installments_left: number | null;
+            kind: components["schemas"]["CommitmentKind"];
+            loan: components["schemas"]["LoanOut"] | null;
+            /** Name */
+            name: string;
+            /**
+             * Next Due On
+             * @description Earliest unpaid. None once all are paid.
+             */
+            next_due_on: string | null;
+            /** Principal */
+            principal: number | null;
+        };
         /**
          * Currency
          * @description Currencies offered in the app. The web app reads its list from here.
          * @enum {string}
          */
         Currency: "INR" | "USD" | "EUR" | "GBP" | "AED" | "SAR" | "QAR" | "OMR" | "KWD" | "BHD" | "SGD" | "MYR" | "AUD" | "NZD" | "CAD" | "CHF" | "JPY" | "LKR" | "NPR" | "BDT";
+        /** DueOut */
+        DueOut: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Amount */
+            amount: number;
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /**
+             * Commitment Id
+             * Format: uuid
+             */
+            commitment_id: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            kind: components["schemas"]["CommitmentKind"];
+            /** Name */
+            name: string;
+            /** Overdue */
+            overdue: boolean;
+            /**
+             * Reserved
+             * @description Already held back from what is safe to spend
+             */
+            reserved: boolean;
+        };
         /** ErrorBody */
         ErrorBody: {
             /** Code */
@@ -342,6 +845,59 @@ export interface components {
         Health: {
             /** Status */
             status: string;
+        };
+        /** LimitIn */
+        LimitIn: {
+            /**
+             * Amount
+             * @description Null asks to remove the limit
+             */
+            amount: number | null;
+            /**
+             * Id
+             * Format: uuid
+             * @description Identifies this change, so a retry is safe
+             */
+            id: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /** LimitOut */
+        LimitOut: {
+            /** Amount */
+            amount: number;
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "ok" | "watch" | "warning" | "over";
+            pending: components["schemas"]["PendingLimit"] | null;
+            /**
+             * Per Day
+             * @description What is left, shared over the rest of the month
+             */
+            per_day: number;
+            /** Spent */
+            spent: number;
+        };
+        /** LoanOut */
+        LoanOut: {
+            /** Interest Left */
+            interest_left: number;
+            /** Next Interest */
+            next_interest: number;
+            /** Next Principal */
+            next_principal: number;
+            /** Outstanding */
+            outstanding: number;
         };
         /** LoginIn */
         LoginIn: {
@@ -371,6 +927,103 @@ export interface components {
             month: string;
             /** Spent */
             spent: number;
+        };
+        /**
+         * MoveSource
+         * @enum {string}
+         */
+        MoveSource: "manual" | "leftover" | "round_up";
+        /** PendingLimit */
+        PendingLimit: {
+            /** Amount */
+            amount: number | null;
+            /**
+             * Effective At
+             * Format: date-time
+             */
+            effective_at: string;
+            /** Reason */
+            reason: string;
+        };
+        /** PiggyBanksOut */
+        PiggyBanksOut: {
+            /** Items */
+            items: components["schemas"]["PiggyOut"][];
+            /**
+             * Round Ups
+             * @description This month's round-ups not yet put in a piggy bank
+             */
+            round_ups: number;
+        };
+        /** PiggyDetails */
+        PiggyDetails: {
+            /**
+             * Monthly
+             * @description Minor units, e.g. paise
+             * @default 0
+             */
+            monthly: number;
+            /** Name */
+            name: string;
+            /** Target */
+            target?: number | null;
+        };
+        /** PiggyIn */
+        PiggyIn: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Monthly
+             * @description Minor units, e.g. paise
+             * @default 0
+             */
+            monthly: number;
+            /** Name */
+            name: string;
+            /** Target */
+            target?: number | null;
+        };
+        /** PiggyMoveIn */
+        PiggyMoveIn: {
+            /**
+             * Amount
+             * @description Minor units. Negative takes money out.
+             */
+            amount: number;
+            /**
+             * Id
+             * Format: uuid
+             * @description Identifies this move, so a retry is safe
+             */
+            id: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** @default manual */
+            source: components["schemas"]["MoveSource"];
+        };
+        /** PiggyOut */
+        PiggyOut: {
+            /** Archived */
+            archived: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Monthly */
+            monthly: number;
+            /** Name */
+            name: string;
+            /** Saved */
+            saved: number;
+            /** Target */
+            target: number | null;
         };
         /**
          * ProfileUpdate
@@ -413,6 +1066,52 @@ export interface components {
              */
             id: string;
         };
+        /** SettingsIn */
+        SettingsIn: {
+            /**
+             * Buffer
+             * @description Minor units, e.g. paise
+             */
+            buffer: number;
+            /**
+             * Round Up To
+             * @description Minor units, e.g. paise
+             */
+            round_up_to: number;
+        };
+        /** SkipIn */
+        SkipIn: {
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+        };
+        /** StreakDay */
+        StreakDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "clean" | "ate_out" | "unknown";
+        };
+        /** StreakOut */
+        StreakOut: {
+            /** Best */
+            best: number;
+            /** Current */
+            current: number;
+            /**
+             * Days
+             * @description The last 14 days, oldest first
+             */
+            days: components["schemas"]["StreakDay"][];
+        };
         /** TransactionIn */
         TransactionIn: {
             /**
@@ -431,6 +1130,16 @@ export interface components {
              * @description For expense and income
              */
             category_id?: string | null;
+            /**
+             * Commitment Id
+             * @description The bill or income it settles
+             */
+            commitment_id?: string | null;
+            /**
+             * Due On
+             * @description Which due date of it
+             */
+            due_on?: string | null;
             /**
              * Id
              * Format: uuid
@@ -477,7 +1186,11 @@ export interface components {
             amount: number;
             /** Category Id */
             category_id: string | null;
+            /** Commitment Id */
+            commitment_id: string | null;
             currency: components["schemas"]["Currency"];
+            /** Due On */
+            due_on: string | null;
             /**
              * Id
              * Format: uuid
@@ -933,6 +1646,75 @@ export interface operations {
             };
         };
     };
+    get_budget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    save_budget_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_categories: {
         parameters: {
             query?: never;
@@ -962,6 +1744,294 @@ export interface operations {
             };
         };
     };
+    check_in: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckInIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_commitments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommitmentOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_commitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommitmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommitmentOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_commitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commitment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommitmentDetails"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommitmentOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_commitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commitment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchivedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommitmentOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_commitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commitment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkipIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health: {
         parameters: {
             query?: never;
@@ -978,6 +2048,384 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    change_limit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LimitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_limit_change: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_piggy_banks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PiggyBanksOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_piggy_bank: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PiggyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PiggyOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_piggy_bank: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                piggy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PiggyDetails"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PiggyOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_piggy_bank: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                piggy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_piggy_money: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                piggy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PiggyMoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PiggyOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_streak: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreakOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1255,7 +2703,14 @@ type ReadonlyArray<T> = [
     unknown[]
 ] ? Readonly<Exclude<T, undefined>> : Readonly<Exclude<T, undefined>[]>;
 export const categoryOutKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CategoryOut"]["kind"]> = ["expense", "income"];
+export const commitmentDetailsEvery_monthsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommitmentDetails"]["every_months"]> = [1, 2, 3, 6, 12];
+export const commitmentInEvery_monthsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommitmentIn"]["every_months"]> = [1, 2, 3, 6, 12];
+export const commitmentKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommitmentKind"]> = ["bill", "emi", "income"];
+export const commitmentOutEvery_monthsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommitmentOut"]["every_months"]> = [1, 2, 3, 6, 12];
 export const currencyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Currency"]> = ["INR", "USD", "EUR", "GBP", "AED", "SAR", "QAR", "OMR", "KWD", "BHD", "SGD", "MYR", "AUD", "NZD", "CAD", "CHF", "JPY", "LKR", "NPR", "BDT"];
+export const limitOutLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LimitOut"]["level"]> = ["ok", "watch", "warning", "over"];
 export const moneyKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MoneyKind"]> = ["bank", "cash", "card"];
+export const moveSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MoveSource"]> = ["manual", "leftover", "round_up"];
+export const streakDayStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["StreakDay"]["state"]> = ["clean", "ate_out", "unknown"];
 export const transactionInKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TransactionIn"]["kind"]> = ["expense", "income", "transfer"];
 export const transactionKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TransactionKind"]> = ["expense", "income", "transfer", "opening", "adjustment", "reversal"];

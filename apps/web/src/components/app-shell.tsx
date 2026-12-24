@@ -5,7 +5,6 @@ import {
   CalendarCheck,
   ChartPie,
   PiggyBank,
-  Plus,
   ReceiptText,
   Settings,
   type LucideIcon,
@@ -14,7 +13,7 @@ import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
-import { EntrySheetProvider, useEntrySheet } from "@/components/entry-sheet";
+import { EntrySheetProvider } from "@/components/entry-sheet";
 import { SyncStatus } from "@/components/sync";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -35,7 +34,6 @@ const NAV: { href: string; label: string; icon: LucideIcon }[] = [
 /** Tab bar at the bottom on phones, sidebar from tablet width up. */
 function Nav() {
   const pathname = usePathname();
-  const showEntry = useEntrySheet();
   return (
     <nav
       aria-label="Main"
@@ -44,15 +42,6 @@ function Nav() {
       <p className="mb-6 hidden px-3 text-lg font-semibold tracking-tight md:block">
         Budget Planner
       </p>
-      {/* First in tab order; floats above the bar on phones. */}
-      <Button
-        size="lg"
-        onClick={() => showEntry()}
-        className="absolute right-4 bottom-[calc(100%+1rem)] h-14 rounded-full px-6 text-base shadow-lg shadow-primary/25 md:static md:mb-4 md:h-11 md:w-full md:rounded-xl md:shadow-none"
-      >
-        <Plus className="size-5" aria-hidden />
-        Add
-      </Button>
       <ul className="flex md:flex-col md:gap-1">
         {NAV.map(({ href, label, icon: Icon }) => {
           const active = pathname === href;
