@@ -14,6 +14,8 @@ pnpm dev         # web on http://localhost:3000, API on http://127.0.0.1:8000
 
 API docs: http://127.0.0.1:8000/api/v1/docs. Settings: `apps/api/.env.example`.
 
+Forgot your password? Run `pnpm reset-password` on the computer that hosts the app.
+
 ## Use it on your phone
 
 The app stays on your computer, and your phone reaches it privately through

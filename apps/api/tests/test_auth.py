@@ -1,10 +1,12 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from conftest import make_client
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 
+from budget_api import reset_password
 from budget_api.core.config import Settings, get_settings
 from budget_api.core.db import get_engine
 from budget_api.main import app
@@ -124,3 +126,18 @@ def test_profile_rejects_unknown_currency_and_timezone(client: TestClient) -> No
     register(client)
     for change in ({"currency": "XXX"}, {"timezone": "Mars/Base"}):
         assert client.patch("/api/v1/auth/me", json=change).status_code == 422
+
+
+def test_reset_password_command(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    register(client)
+    for _ in range(get_settings().login_max_failures):
+        make_client().post("/api/v1/auth/login", json=LOGIN | {"password": "nope"})
+    typed = iter(["short", "a brand new one", "a typo in it", "a brand new one", "a brand new one"])
+    monkeypatch.setattr("builtins.input", lambda _: "Asha@Example.com")
+    monkeypatch.setattr(reset_password, "getpass", lambda _: next(typed))
+    reset_password.main()
+
+    assert client.get("/api/v1/auth/me").status_code == 401
+    assert make_client().post("/api/v1/auth/login", json=LOGIN).status_code == 401
+    new = LOGIN | {"password": "a brand new one"}
+    assert make_client().post("/api/v1/auth/login", json=new).status_code == 200

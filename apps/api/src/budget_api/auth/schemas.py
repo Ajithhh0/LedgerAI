@@ -39,6 +39,8 @@ class Currency(StrEnum):
     BDT = "BDT"
 
 
+PASSWORD_MIN = 10
+PASSWORD_MAX = 200
 TIMEZONES = frozenset(available_timezones())
 
 
@@ -55,7 +57,7 @@ DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 
 class RegisterIn(BaseModel):
     email: Email
-    password: SecretStr = Field(min_length=10, max_length=200)
+    password: SecretStr = Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
     display_name: DisplayName
     currency: Currency = Currency.INR
     timezone: Timezone = "Asia/Kolkata"
@@ -63,7 +65,7 @@ class RegisterIn(BaseModel):
 
 class LoginIn(BaseModel):
     email: Email
-    password: SecretStr = Field(max_length=200)
+    password: SecretStr = Field(max_length=PASSWORD_MAX)
 
 
 class ProfileUpdate(BaseModel):

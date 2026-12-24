@@ -108,6 +108,13 @@ def end_session(db: Session, token: str) -> None:
     db.execute(delete(UserSession).where(UserSession.token_hash == _hash_token(token)))
 
 
+def reset_password(db: Session, user: User, password: str) -> None:
+    """Set a new password, sign out every device, and lift any sign-in lockout."""
+    user.password_hash = _hasher.hash(password)
+    db.execute(delete(UserSession).where(UserSession.user_id == user.id))
+    db.execute(delete(LoginFailure).where(LoginFailure.email == user.email))
+
+
 def update_profile(user: User, data: ProfileUpdate) -> User:
     for field, value in data.model_dump(mode="json", exclude_none=True).items():
         setattr(user, field, value)

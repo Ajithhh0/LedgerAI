@@ -9,6 +9,7 @@
     "openapi": "uv run python -m budget_api.export_openapi ../../packages/api-client/openapi.json",
     "lint": "uv run ruff check . && uv run ruff format --check .",
     "typecheck": "uv run mypy",
-    "test": "uv run pytest -q"
+    "test": "uv run pytest -q",
+    "reset-password": "uv run python -m budget_api.reset_password"
   }
 }
