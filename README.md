@@ -46,8 +46,9 @@ time the app is open and can reach the computer. `tailscale serve reset` undoes 
   every day left gets less.
 - **Budgets** warn at 70% and 90%, and before an entry goes over. Lowering one is instant.
   Raising or removing one needs a written reason and takes effect after 24 hours.
-- **The streak** counts days you confirm you didn't eat out. Recorded takeout always breaks it;
-  tea and snacks don't.
+- **What you owe** adds up cards and loans, what is due before payday, and what goes out monthly.
+- **The streak** counts full days with no takeout among your entries. Nothing to answer; tea and
+  snacks don't break it.
 - **Piggy banks** set money aside inside your own accounts. Nothing is moved at your bank.
 
 ## Importing statements

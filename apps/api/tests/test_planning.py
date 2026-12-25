@@ -197,23 +197,35 @@ def test_raising_a_limit_takes_a_reason_and_a_day(
     assert (limit()["amount"], limit()["level"], limit()["pending"]) == (500_00, "over", None)
 
 
-def test_takeout_breaks_the_streak_whatever_was_answered(book: Book) -> None:
+def test_the_streak_follows_the_entries(book: Book) -> None:
+    assert (book.get("/streak")["current"], book.get("/streak")["last_takeout_on"]) == (0, None)
     bank = book.account("bank", 10_000_00)
-    for back in range(4):
-        response = book.put(f"/check-ins/{TODAY - days(back)}", {"ate_out": False})
-        assert response.status_code == 204
-    book.spend(bank, 20_00, "tea_snacks")
-    assert book.get("/streak")["current"] == 4
+    assert book.get("/streak")["current"] == 0  # nothing is known about earlier days
+    # Tea is allowed, and a first entry six days back starts the count there.
+    book.spend(bank, 20_00, "tea_snacks", occurred_on=str(TODAY - days(6)))
+    result = book.get("/streak")
+    assert (result["current"], result["best"]) == (6, 6)
+    states = [day["state"] for day in result["days"]]
+    assert states == ["no_data"] * 7 + ["clean"] * 6 + ["so_far"]
 
     entry = book.spend(bank, 300_00, occurred_on=str(TODAY - days(2)))
+    book.post(
+        "/transactions",
+        book.entry(bank, 50_00, kind="income", occurred_on=str(TODAY - days(1))),
+    )  # a friend paying back their share is not takeout
     result = book.get("/streak")
-    assert (result["current"], result["best"]) == (2, 2)
-    assert result["days"][-3] == {"day": str(TODAY - days(2)), "state": "ate_out"}
-    book.post(f"/transactions/{entry}/reverse", {"id": new_id()})
-    assert book.get("/streak")["current"] == 4
+    assert (result["current"], result["best"]) == (1, 4)
+    assert result["last_takeout_on"] == str(TODAY - days(2))
+    assert result["days"][-3]["state"] == "takeout"
+    assert [e["id"] for e in result["days"][-3]["entries"]] == [entry]
 
-    for bad in (TODAY + days(1), TODAY - days(8)):
-        assert book.put(f"/check-ins/{bad}", {"ate_out": False}).status_code == 422
+    # Correcting the category mends it, and takeout today ends it at once.
+    groceries = book.entry(bank, 300_00, "groceries", occurred_on=str(TODAY - days(2)))
+    assert book.post(f"/transactions/{entry}/replace", groceries).status_code == 200
+    assert book.get("/streak")["current"] == 6
+    book.spend(bank, 100_00)
+    result = book.get("/streak")
+    assert (result["current"], result["best"]) == (0, 6)
 
 
 def test_piggy_bank_money_is_real_and_kept(book: Book) -> None:
@@ -301,10 +313,9 @@ def test_deleting_a_user_removes_their_plans(book: Book) -> None:
     rent = book.commitment("bill", bank, 100_00, TODAY)
     book.spend(bank, 100_00, "rent", commitment_id=rent, due_on=str(TODAY))
     book.put(f"/limits/{book.categories['takeout']}", {"id": new_id(), "amount": 1_00})
-    book.put(f"/check-ins/{TODAY}", {"ate_out": False})
     piggy = str(book.post("/piggy-banks", {"id": new_id(), "name": "Phone"}).json()["id"])
     book.post(f"/piggy-banks/{piggy}/moves", {"id": new_id(), "amount": 1_00})
     with get_engine().begin() as connection:
         connection.execute(text("DELETE FROM users"))
-        for table in ("commitments", "limit_changes", "piggy_moves", "check_ins", "transactions"):
+        for table in ("commitments", "limit_changes", "piggy_moves", "transactions"):
             assert connection.scalar(text(f"SELECT count(*) FROM {table}")) == 0  # noqa: S608

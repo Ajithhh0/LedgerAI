@@ -493,19 +493,6 @@
         "title": "CategoryTotal",
         "type": "object"
       },
-      "CheckInIn": {
-        "properties": {
-          "ate_out": {
-            "title": "Ate Out",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "ate_out"
-        ],
-        "title": "CheckInIn",
-        "type": "object"
-      },
       "CommitmentDetails": {
         "properties": {
           "account_id": {
@@ -1905,11 +1892,21 @@
             "title": "Day",
             "type": "string"
           },
+          "entries": {
+            "description": "The takeout bought that day",
+            "items": {
+              "$ref": "#/components/schemas/TransactionOut"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
           "state": {
+            "description": "so_far: today, with none yet. no_data: before the first entry.",
             "enum": [
               "clean",
-              "ate_out",
-              "unknown"
+              "takeout",
+              "so_far",
+              "no_data"
             ],
             "title": "State",
             "type": "string"
@@ -1917,7 +1914,8 @@
         },
         "required": [
           "day",
-          "state"
+          "state",
+          "entries"
         ],
         "title": "StreakDay",
         "type": "object"
@@ -1939,11 +1937,24 @@
             },
             "title": "Days",
             "type": "array"
+          },
+          "last_takeout_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Takeout On"
           }
         },
         "required": [
           "current",
           "best",
+          "last_takeout_on",
           "days"
         ],
         "title": "StreakOut",
@@ -2974,62 +2985,6 @@
         "summary": "List Categories",
         "tags": [
           "ledger"
-        ]
-      }
-    },
-    "/api/v1/check-ins/{day}": {
-      "put": {
-        "operationId": "check_in",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "day",
-            "required": true,
-            "schema": {
-              "format": "date",
-              "title": "Day",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CheckInIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Check In",
-        "tags": [
-          "planning"
         ]
       }
     },

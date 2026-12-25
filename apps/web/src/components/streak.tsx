@@ -1,152 +1,187 @@
 "use client";
 
+import type { Transaction, TransactionInput } from "@budget/api-client";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Flame, X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { toast } from "sonner";
-import { useQueuedCheckIns, useSync } from "@/components/sync";
-import { Button } from "@/components/ui/button";
-import { addDays, dayLabel, hourIn, todayIn } from "@/lib/dates";
-import { localDb } from "@/lib/local-db";
-import { meQuery, streakQuery } from "@/lib/queries";
+import { Check, ChevronRight, Flame, X } from "lucide-react";
+import { motion } from "motion/react";
+import Link from "next/link";
+import { useState } from "react";
+import { EntryRow } from "@/components/entry-row";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useQueued } from "@/components/sync";
+import { useMoney } from "@/hooks/use-money";
+import { dayLabel, daysBetween, todayIn, weekdayLetter } from "@/lib/dates";
+import type { QueuedEntry } from "@/lib/local-db";
+import { categoriesQuery, meQuery, streakQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
-const EVENING = 18;
-const GRACE_DAYS = 7;
+const count = (days: number) => `${days} ${days === 1 ? "day" : "days"}`;
 
-/** The last days with answers given on this device filled in, and a way to answer. */
-function useStreakDays() {
+/** The streak, with takeout still waiting on this device counted too. */
+function useStreak() {
   const { data: user } = useQuery(meQuery);
   const { data: streak } = useQuery(streakQuery);
-  const waiting = useQueuedCheckIns();
-  const sync = useSync();
-  const timezone = user?.timezone ?? "Asia/Kolkata";
-  const today = todayIn(timezone);
-  const days = streak?.days.map((item) => {
-    const answer = waiting.find(({ day }) => day === item.day);
-    if (!answer || item.state === "ate_out") return item;
-    return { ...item, state: answer.ateOut ? ("ate_out" as const) : ("clean" as const) };
-  });
+  const { data: categories } = useQuery(categoriesQuery);
+  const queued = useQueued();
+  if (!streak) return null;
+  const today = todayIn(user?.timezone ?? "Asia/Kolkata");
+  const takeout = categories?.find(({ key }) => key === "takeout")?.id;
+  const waiting = queued
+    .filter(({ change, error }) => change?.type !== "delete" && !error)
+    .map((item) => ({
+      entry: item.change?.type === "replace" ? item.change.entry : item.entry,
+      queued: item,
+    }))
+    .filter(({ entry }) => entry.kind === "expense" && entry.category_id === takeout);
 
-  const answer = async (day: string, ateOut: boolean) => {
-    if (!user) return;
-    try {
-      await localDb.checkIns.put({ userId: user.id, day, ateOut });
-      void sync();
-    } catch {
-      toast.error("Couldn't save that on this device. Try again.");
-    }
-  };
-  return { streak, days, today, isEvening: hourIn(timezone) >= EVENING, answer };
+  let { current, last_takeout_on: last } = streak;
+  for (const { entry } of waiting) {
+    const day = entry.occurred_on;
+    if (day > today) continue;
+    current = Math.min(current, Math.max(0, daysBetween(day, today) - 1));
+    if (!last || day > last) last = day;
+  }
+  const days = streak.days.map((item) => {
+    const added = waiting.filter(({ entry }) => entry.occurred_on === item.day);
+    const entries: { entry: Transaction | TransactionInput; queued?: QueuedEntry }[] = [
+      ...added,
+      ...item.entries.map((entry) => ({ entry })),
+    ];
+    return { ...item, state: added.length ? ("takeout" as const) : item.state, entries };
+  });
+  return { current, best: streak.best, last, days, today };
 }
 
-/** Asks about yesterday if it was missed, and about today once it's evening. */
-export function CheckInPrompt() {
-  const { days, today, isEvening, answer } = useStreakDays();
-  const yesterday = addDays(today, -1);
-  const open = (day: string) => days?.some((d) => d.day === day && d.state === "unknown");
-  const day = open(yesterday) ? yesterday : isEvening && open(today) ? today : undefined;
-
+/** One line for the Today page. */
+export function StreakLine() {
+  const streak = useStreak();
+  // Holds its place, so nothing below moves under a finger when it arrives.
+  if (!streak) return <Skeleton className="h-16 w-full rounded-2xl" />;
   return (
-    <AnimatePresence initial={false} mode="popLayout">
-      {day && (
-        <motion.section
-          key={day}
-          exit={{ opacity: 0, scale: 0.97 }}
-          className="rounded-2xl border bg-card p-5"
-        >
-          <h2 className="font-medium">
-            Did you eat out or order in {day === today ? "today" : "yesterday"}?
-          </h2>
-          <div className="mt-3 flex gap-3">
-            <Button size="lg" className="flex-1" onClick={() => answer(day, false)}>
-              No
-            </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              className="flex-1"
-              onClick={() => answer(day, true)}
-            >
-              Yes
-            </Button>
-          </div>
-        </motion.section>
-      )}
-    </AnimatePresence>
+    <Link
+      href="/savings"
+      className="group flex min-h-16 items-center gap-3 rounded-2xl border bg-card px-5 py-4 transition-colors outline-none hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      <Flame
+        className={cn("size-5 text-muted-foreground", streak.current > 0 && "text-warning")}
+        aria-hidden
+      />
+      <span className="flex-1">
+        <span className="font-medium">{count(streak.current)}</span> without takeout
+      </span>
+      <ChevronRight
+        className="size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+        aria-hidden
+      />
+    </Link>
   );
 }
 
+const STATES = {
+  clean: { text: "no takeout", look: "bg-primary text-primary-foreground" },
+  takeout: { text: "takeout", look: "bg-destructive/15 text-destructive" },
+  so_far: { text: "none so far", look: "border border-primary text-primary" },
+  no_data: {
+    text: "before your first entry",
+    look: "border border-dashed border-input text-muted-foreground",
+  },
+};
+
 export function StreakPanel() {
-  const { streak, days, today, answer } = useStreakDays();
-  if (!streak || !days) return null;
-  const oldest = addDays(today, -GRACE_DAYS);
+  const streak = useStreak();
+  const { money } = useMoney();
+  const [picked, setPicked] = useState<string>();
+  if (!streak) return null;
+  const { current, best, last, days, today } = streak;
+  const broken = days.filter(({ state }) => state === "takeout");
+  const shown = broken.find(({ day }) => day === picked) ?? broken.at(-1);
+  const spent = shown?.entries.reduce((sum, { entry }) => sum + entry.amount, 0) ?? 0;
 
   return (
     <section>
       <div className="flex items-center gap-4">
         <motion.span
-          key={streak.current}
+          key={current}
           initial={{ scale: 0.6 }}
           animate={{ scale: 1 }}
           transition={{ type: "spring", stiffness: 300, damping: 14 }}
           className={cn(
-            "flex size-16 items-center justify-center rounded-full bg-muted text-muted-foreground",
-            streak.current > 0 && "bg-warning/15 text-warning",
+            "flex size-16 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground",
+            current > 0 && "bg-warning/15 text-warning",
           )}
         >
           <Flame className="size-8" aria-hidden />
         </motion.span>
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">
-            {streak.current} {streak.current === 1 ? "day" : "days"} without takeout
+            {count(current)} without takeout
           </h2>
-          <p className="text-muted-foreground">Best so far: {streak.best}</p>
+          <p className="text-muted-foreground">
+            {last ? `Last takeout: ${dayLabel(last, today)}. ` : ""}Best: {count(best)}.
+          </p>
         </div>
       </div>
+      <p className="mt-4 max-w-prose text-muted-foreground">
+        Counted from your entries. Each full day with nothing under Takeout &amp; eating out adds
+        one, and takeout starts it again from 0. Tea and snacks are fine.
+      </p>
       <ul className="mt-5 grid grid-cols-7 gap-2 sm:max-w-md">
         {days.map(({ day, state }) => {
-          const canAnswer = state === "unknown" && day >= oldest && day < today;
-          const label = `${dayLabel(day, today)}: ${{ clean: "no takeout", ate_out: "ate out", unknown: "not answered" }[state]}`;
+          const label = `${dayLabel(day, today)}: ${STATES[state].text}`;
           const mark = cn(
-            "flex aspect-square w-full items-center justify-center rounded-xl text-sm tabular-nums",
-            state === "clean" && "bg-primary text-primary-foreground",
-            state === "ate_out" && "bg-destructive/15 text-destructive",
-            state === "unknown" && "border border-dashed border-input text-muted-foreground",
+            "flex aspect-square w-full flex-col items-center justify-center rounded-xl text-sm tabular-nums",
+            STATES[state].look,
+          );
+          const content = (
+            <>
+              {Number(day.slice(8))}
+              {state === "clean" && <Check className="size-3.5" aria-hidden />}
+              {state === "takeout" && <X className="size-3.5" aria-hidden />}
+            </>
           );
           return (
             <li key={day}>
-              {canAnswer ? (
+              <span className="mb-1 block text-center text-xs text-muted-foreground" aria-hidden>
+                {weekdayLetter(day)}
+              </span>
+              {state === "takeout" ? (
                 <button
                   type="button"
-                  aria-label={`${label}. Mark as no takeout`}
-                  onClick={() => answer(day, false)}
+                  aria-label={`${label}. Show what it was`}
+                  aria-pressed={day === shown?.day}
+                  onClick={() => setPicked(day)}
                   className={cn(
                     mark,
-                    "transition-colors outline-none hover:border-primary hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50",
+                    "transition-shadow outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:ring-2 aria-pressed:ring-destructive",
                   )}
                 >
-                  {Number(day.slice(8))}
+                  {content}
                 </button>
               ) : (
                 <span className={mark} role="img" aria-label={label}>
-                  {state === "clean" ? (
-                    <Check className="size-4" aria-hidden />
-                  ) : state === "ate_out" ? (
-                    <X className="size-4" aria-hidden />
-                  ) : (
-                    Number(day.slice(8))
-                  )}
+                  {content}
                 </span>
               )}
             </li>
           );
         })}
       </ul>
-      <p className="mt-3 max-w-prose text-sm text-muted-foreground">
-        A day counts once you say you didn&apos;t eat out. Tap a missed day to fill it in, up to a
-        week back. Recording takeout on a day always breaks it.
-      </p>
+      {shown && (
+        <div className="mt-6 sm:max-w-md">
+          <h3 className="flex justify-between gap-4 font-medium">
+            Takeout, {dayLabel(shown.day, today)}
+            <span className="tabular-nums">{money(spent)}</span>
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            Not really takeout? Tap it and change the category, and the streak corrects itself.
+          </p>
+          <div className="mt-1">
+            {shown.entries.map(({ entry, queued }) => (
+              <EntryRow key={entry.id} entry={entry} queued={queued} />
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

@@ -12,7 +12,8 @@ import { AddEntryButton } from "@/components/entry-sheet";
 import { categoryIcon } from "@/components/icons";
 import { LimitMeter } from "@/components/limit-meter";
 import { Page } from "@/components/page";
-import { CheckInPrompt } from "@/components/streak";
+import { OwedLine } from "@/components/owed";
+import { StreakLine } from "@/components/streak";
 import { useQueued } from "@/components/sync";
 import { Button } from "@/components/ui/button";
 import { useMoney } from "@/hooks/use-money";
@@ -194,11 +195,12 @@ export default function TodayPage() {
         <div className="space-y-10">
           <div className="space-y-4">
             <AllowanceCard />
-            <CheckInPrompt />
+            <StreakLine />
           </div>
           <Balances />
           <LimitWarnings />
           <DueSoon />
+          <OwedLine />
           <MonthSpending />
           <Recent />
         </div>

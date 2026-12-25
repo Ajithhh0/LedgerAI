@@ -402,6 +402,21 @@ def has_money_accounts(db: Session, user: User) -> bool:
 # --- Reading -----------------------------------------------------------------------------
 
 
+def list_spending(db: Session, user: User, category_key: str) -> list[TransactionOut]:
+    """Everything spent on one category, newest first. Being paid back isn't spending."""
+    spent = (
+        select(Posting.transaction_id)
+        .join(Account, Account.id == Posting.account_id)
+        .where(Account.user_id == user.id, Account.key == category_key, Posting.amount > 0)
+    )
+    found = db.scalars(
+        select(Transaction)
+        .where(Transaction.user_id == user.id, Transaction.id.in_(spent), is_live())
+        .order_by(Transaction.occurred_on.desc(), Transaction.id)
+    )
+    return _present(db, user, list(found))
+
+
 def _present(db: Session, user: User, transactions: list[Transaction]) -> list[TransactionOut]:
     """Turn postings back into "paid from this, for that"."""
     ids = {p.account_id for tx in transactions for p in tx.postings}

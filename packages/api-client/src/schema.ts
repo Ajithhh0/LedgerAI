@@ -213,23 +213,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/check-ins/{day}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Check In */
-        put: operations["check_in"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/commitments": {
         parameters: {
             query?: never;
@@ -807,11 +790,6 @@ export interface components {
              * Format: uuid
              */
             category_id: string;
-        };
-        /** CheckInIn */
-        CheckInIn: {
-            /** Ate Out */
-            ate_out: boolean;
         };
         /** CommitmentDetails */
         CommitmentDetails: {
@@ -1433,10 +1411,16 @@ export interface components {
              */
             day: string;
             /**
+             * Entries
+             * @description The takeout bought that day
+             */
+            entries: components["schemas"]["TransactionOut"][];
+            /**
              * State
+             * @description so_far: today, with none yet. no_data: before the first entry.
              * @enum {string}
              */
-            state: "clean" | "ate_out" | "unknown";
+            state: "clean" | "takeout" | "so_far" | "no_data";
         };
         /** StreakOut */
         StreakOut: {
@@ -1449,6 +1433,8 @@ export interface components {
              * @description The last 14 days, oldest first
              */
             days: components["schemas"]["StreakDay"][];
+            /** Last Takeout On */
+            last_takeout_on: string | null;
         };
         /** TransactionIn */
         TransactionIn: {
@@ -2169,48 +2155,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    check_in: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                day: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CheckInIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3254,6 +3198,6 @@ export const lineOutStatusValues: ReadonlyArray<FlattenedDeepRequired<components
 export const moneyKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MoneyKind"]> = ["bank", "cash", "card"];
 export const moveSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MoveSource"]> = ["manual", "leftover", "round_up"];
 export const previewOutAccount_kindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PreviewOut"]["account_kind"]> = ["bank", "card"];
-export const streakDayStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["StreakDay"]["state"]> = ["clean", "ate_out", "unknown"];
+export const streakDayStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["StreakDay"]["state"]> = ["clean", "takeout", "so_far", "no_data"];
 export const transactionInKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TransactionIn"]["kind"]> = ["expense", "income", "transfer"];
 export const transactionKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TransactionKind"]> = ["expense", "income", "transfer", "opening", "adjustment", "reversal"];

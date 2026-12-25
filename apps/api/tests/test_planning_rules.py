@@ -95,11 +95,12 @@ def test_streaks() -> None:
     def back(*offsets: int) -> set[date]:
         return {today - timedelta(days=n) for n in offsets}
 
-    assert count_streaks(set(), today) == (0, 0)
-    assert count_streaks(back(1, 2, 3), today) == (3, 3)  # today isn't over yet
-    assert count_streaks(back(0, 1, 2, 3), today) == (4, 4)
-    assert count_streaks(back(0, 2, 3, 4), today) == (1, 3)
-    assert count_streaks(back(2, 3), today) == (0, 2)
+    since = today - timedelta(days=5)
+    assert count_streaks(today, set(), today) == (0, 0)
+    assert count_streaks(since, set(), today) == (5, 5)  # today isn't over yet
+    assert count_streaks(since, back(0), today) == (0, 5)
+    assert count_streaks(since, back(1), today) == (0, 4)
+    assert count_streaks(since, back(2), today) == (1, 3)
 
 
 def test_round_ups() -> None:

@@ -10,6 +10,7 @@ import { CardBillList, DueList, useCardBills, useDues } from "@/components/dues"
 import { EmptyState } from "@/components/empty-state";
 import { NumberField } from "@/components/form";
 import { LimitMeter } from "@/components/limit-meter";
+import { WhatYouOwe } from "@/components/owed";
 import { Sheet } from "@/components/sheet";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -219,6 +220,7 @@ export function BudgetPlan() {
   return (
     <div className="space-y-12">
       <AllowanceCard />
+      <WhatYouOwe />
       <Section
         title="Monthly budgets"
         add={{ label: "Add budget", onClick: () => limitSheet.show(), main: true }}

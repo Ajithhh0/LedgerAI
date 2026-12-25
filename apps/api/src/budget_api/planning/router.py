@@ -1,4 +1,3 @@
-from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter
@@ -10,7 +9,6 @@ from budget_api.planning import budget, commitments, limits, piggy, streak
 from budget_api.planning.schemas import (
     ArchivedIn,
     BudgetOut,
-    CheckInIn,
     CommitmentDetails,
     CommitmentIn,
     CommitmentOut,
@@ -81,11 +79,6 @@ def cancel_limit_change(category_id: UUID, user: CurrentUser, db: Db) -> None:
 @router.get("/streak")
 def get_streak(user: CurrentUser, db: Db) -> StreakOut:
     return streak.get_streak(db, user)
-
-
-@router.put("/check-ins/{day}", status_code=204)
-def check_in(day: date, data: CheckInIn, user: CurrentUser, db: Db) -> None:
-    streak.check_in(db, user, day, data.ate_out)
 
 
 @router.get("/piggy-banks")

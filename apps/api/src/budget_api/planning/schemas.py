@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from budget_api.ledger.schemas import LIMIT, Amount, Name, Note
+from budget_api.ledger.schemas import LIMIT, Amount, Name, Note, TransactionOut
 from budget_api.planning.models import CommitmentKind, MoveSource
 from budget_api.planning.schedule import emi_covers_interest
 
@@ -157,18 +157,18 @@ class BudgetOut(BaseModel):
     round_up_to: int
 
 
-class CheckInIn(BaseModel):
-    ate_out: bool
-
-
 class StreakDay(BaseModel):
     day: date
-    state: Literal["clean", "ate_out", "unknown"]
+    state: Literal["clean", "takeout", "so_far", "no_data"] = Field(
+        description="so_far: today, with none yet. no_data: before the first entry."
+    )
+    entries: list[TransactionOut] = Field(description="The takeout bought that day")
 
 
 class StreakOut(BaseModel):
     current: int
     best: int
+    last_takeout_on: date | None
     days: list[StreakDay] = Field(description="The last 14 days, oldest first")
 
 

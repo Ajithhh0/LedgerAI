@@ -39,21 +39,26 @@ test.describe("server unreachable", () => {
     await expect(page.getByRole("button", { name: /Chai/ })).toHaveCount(1);
   });
 
-  test("a streak answer given while the server is away still counts", async ({ page, context }) => {
+  test("takeout entered while the server is away ends the streak at once", async ({
+    page,
+    context,
+  }) => {
     await register(page);
     await addAccount(page, "Bank account", "Federal Bank", "1000");
     await page.goto("/");
-    await expect(page.getByText("Did you eat out or order in yesterday?")).toBeVisible();
+    await expect(page.getByRole("link", { name: "0 days without takeout" })).toBeVisible();
+    await page.getByRole("link", { name: "0 days without takeout" }).click();
+    await expect(page.getByRole("img", { name: "Today: none so far" })).toBeVisible();
+    await page.getByRole("link", { name: "Activity" }).click();
     await serverDown(context);
-    await page.getByRole("button", { name: "No", exact: true }).click();
-    await expect(page.getByText("1 waiting to sync.")).toBeVisible();
-    await expect(page.getByText("Did you eat out or order in yesterday?")).toBeHidden();
+    await addEntry(page, { amount: "250", choices: { Category: "Takeout & eating out" } });
+    await page.getByRole("link", { name: "Savings" }).click();
+    await expect(page.getByRole("button", { name: /^Today: takeout/ })).toBeVisible();
 
     await serverUp(context);
     await wake(page);
     await expect(page.getByText(/waiting to sync/)).toBeHidden();
-    await page.goto("/savings");
-    await expect(page.getByRole("heading", { name: "1 day without takeout" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Today: takeout/ })).toBeVisible();
   });
 
   test("a lost answer does not record the entry twice, even if it is then edited", async ({

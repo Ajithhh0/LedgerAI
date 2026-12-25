@@ -134,3 +134,67 @@ test("a whole loan can't be entered as one month's EMI", async ({ page }) => {
   await expect(sheet).toBeHidden();
   await expect(page.getByRole("button", { name: /^Bike/ })).toContainText("₹2,500");
 });
+
+test("the streak and what is owed come from the entries and plans", async ({ page }) => {
+  await register(page);
+  await addAccount(page, "Bank account", "Federal Bank", "50000");
+  await addAccount(page, "Credit card", "SBI Octane", "4000");
+  // Entered through the API, because the form's date is set per platform.
+  const add = (category: string, days: number, note: string) =>
+    page.evaluate(
+      async ({ category, day, note }) => {
+        const get = async (path: string) => (await fetch(`/api/v1/${path}`)).json();
+        const bank = (await get("accounts")).find((a: { kind: string }) => a.kind === "bank");
+        const found = (await get("categories")).find((c: { key: string }) => c.key === category);
+        const response = await fetch("/api/v1/transactions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Budget-Client": "web" },
+          body: JSON.stringify({
+            id: crypto.randomUUID(),
+            kind: "expense",
+            amount: 9500,
+            occurred_on: day,
+            account_id: bank.id,
+            category_id: found.id,
+            note,
+          }),
+        });
+        if (!response.ok) throw new Error(await response.text());
+      },
+      { category, day: inDays(-days), note },
+    );
+  await add("groceries", 6, "Rice");
+  await add("takeout", 2, "Canteen");
+  await page.goto("/savings");
+  await expect(page.getByRole("heading", { name: "1 day without takeout" })).toBeVisible();
+  await expect(page.getByText("Best: 4 days.")).toBeVisible();
+  if (process.env.SHOTS) {
+    const project = test.info().project.name;
+    await page.screenshot({ path: `${process.env.SHOTS}/${project}-streak.png`, fullPage: true });
+  }
+  await page.getByRole("button", { name: /Canteen/ }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByText("Groceries", { exact: true }).click();
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { name: "6 days without takeout" })).toBeVisible();
+
+  await page.goto("/budget");
+  await addPlan(page, "Add a bill", { name: "Rent", amount: "10000", days: 3 });
+  await page.getByRole("button", { name: "Add an EMI" }).click();
+  await sheet.getByLabel("Name").fill("Bike");
+  await sheet.getByLabel("EMI each month").fill("2500");
+  await sheet.getByLabel("EMIs left to pay").fill("24");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet).toBeHidden();
+  const owed = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "What you owe" }) });
+  await expect(owed.getByRole("heading", { name: /^Total on cards/ })).toContainText("₹64,000");
+  await expect(owed.getByRole("heading", { name: /^Goes out/ })).toContainText("₹12,500");
+  if (process.env.SHOTS) {
+    const project = test.info().project.name;
+    await page.screenshot({ path: `${process.env.SHOTS}/${project}-owed.png`, fullPage: true });
+  }
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: /You owe ₹64,000 in all/ })).toBeVisible();
+});

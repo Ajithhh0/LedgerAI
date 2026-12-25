@@ -8,12 +8,6 @@ export const todayIn = (timezone: string) =>
     day: "2-digit",
   }).format(new Date());
 
-/** The hour now, 0 to 23, where the user is. */
-export const hourIn = (timezone: string) =>
-  Number(
-    new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit" }).format(new Date()),
-  );
-
 const utc = (day: string) => new Date(`${day}T00:00:00Z`);
 
 export function dayLabel(day: string, today: string): string {
@@ -32,6 +26,13 @@ export function dayLabel(day: string, today: string): string {
 
 export const addDays = (day: string, count: number) =>
   new Date(utc(day).getTime() + count * 86_400_000).toISOString().slice(0, 10);
+
+/** "M" to "S", for columns of a week. */
+export const weekdayLetter = (day: string) =>
+  new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", weekday: "narrow" }).format(utc(day));
+
+export const daysBetween = (from: string, to: string) =>
+  Math.round((utc(to).getTime() - utc(from).getTime()) / 86_400_000);
 
 /** "1 Jan", for dates that are always close by. */
 export const shortDate = (day: string) =>

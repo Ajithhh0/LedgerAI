@@ -41,7 +41,7 @@ export function Providers({ children }: { children: ReactNode }) {
         persistOptions={{
           persister,
           maxAge: MONTH,
-          buster: "2",
+          buster: "3",
           // By default a failed refresh would drop the data we still have.
           dehydrateOptions: { shouldDehydrateQuery: ({ state }) => state.data !== undefined },
         }}
