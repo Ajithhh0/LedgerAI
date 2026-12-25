@@ -23,6 +23,7 @@ const REPEATS: { value: CommitmentDetails["every_months"]; label: string }[] = [
   { value: 12, label: "Every year" },
 ];
 const EXAMPLES = { income: "Salary", bill: "Rent", emi: "Phone EMI" };
+const AMOUNT_LABEL = { income: "Amount you receive", bill: "Amount", emi: "EMI each month" };
 const DEFAULT_CATEGORY = { income: "salary", bill: "bills", emi: "emi" };
 
 /** Rates are kept in hundredths of a percent, which reads and writes like rupees and paise. */
@@ -112,11 +113,13 @@ export function CommitmentForm({
             ? "Enter both the amount owed and the interest rate, or leave both empty."
             : (principalText && !principal) || (rateText && (rate === null || rate < 0))
               ? "Enter the loan details as plain numbers."
-              : principal && rate && amount * 120_000 <= principal * rate
-                ? "This EMI wouldn't even cover the interest. Check the figures."
-                : !accountId || !categoryId
-                  ? "Add an account first."
-                  : undefined;
+              : principal && count && count > 1 && amount >= principal
+                ? "That's the whole loan. Enter only what you pay each month."
+                : principal && rate && amount * 120_000 <= principal * rate
+                  ? "This EMI wouldn't even cover the interest. Check the figures."
+                  : !accountId || !categoryId
+                    ? "Add an account first."
+                    : undefined;
     setProblem(wrong);
     if (wrong || !amount || !accountId || !categoryId) return;
     save.mutate({
@@ -147,13 +150,15 @@ export function CommitmentForm({
       <div className="grid gap-6 sm:grid-cols-2">
         <NumberField
           id="plan-amount"
-          label={kind === "income" ? "Amount you receive" : "Amount"}
+          label={AMOUNT_LABEL[kind]}
           value={amountText}
           onValue={setAmountText}
           hint={
             kind === "bill"
               ? "If it varies, use a usual month. You enter the real one when you pay."
-              : undefined
+              : kind === "emi"
+                ? "What leaves your account every month, not the whole loan."
+                : undefined
           }
         />
         <TextField

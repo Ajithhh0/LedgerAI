@@ -113,3 +113,24 @@ test("money in a piggy bank is no longer offered", async ({ page }) => {
   await page.goto("/");
   await expect(hero(page)).toContainText("₹800");
 });
+
+test("a whole loan can't be entered as one month's EMI", async ({ page }) => {
+  await register(page);
+  await addAccount(page, "Bank account", "Federal Bank", "50000");
+  await page.goto("/budget");
+  await page.getByRole("button", { name: "Add an EMI" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Name").fill("Bike");
+  await sheet.getByLabel("EMI each month").fill("60000");
+  await sheet.getByLabel("EMIs left to pay").fill("24");
+  await sheet.getByLabel("Still owed (optional)").fill("60000");
+  await sheet.getByLabel("Yearly interest % (optional)").fill("0");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet.getByRole("alert")).toHaveText(
+    "That's the whole loan. Enter only what you pay each month.",
+  );
+  await sheet.getByLabel("EMI each month").fill("2500");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("button", { name: /^Bike/ })).toContainText("₹2,500");
+});
