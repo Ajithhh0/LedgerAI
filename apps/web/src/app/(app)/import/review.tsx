@@ -12,7 +12,7 @@ import { useLedgerMutation } from "@/hooks/use-ledger-mutation";
 import { useMoney } from "@/hooks/use-money";
 import { api, unwrap } from "@/lib/api";
 import { shortDate } from "@/lib/dates";
-import { accountsQuery, categoriesQuery } from "@/lib/queries";
+import { accountsQuery, categoriesQuery, peopleQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { groupLines, placeFields, suggestedPlace, type Group, type Place } from "./groups";
 
@@ -37,6 +37,8 @@ function PlaceSelect({
   onChange: (place: Place) => void;
 }) {
   const { data: categories = [] } = useQuery(categoriesQuery);
+  const { data: everyone = [] } = useQuery(peopleQuery);
+  const people = everyone.filter(({ archived }) => !archived);
   const options = (kind: "expense" | "income", prefix = "") =>
     categories
       .filter((category) => category.kind === kind)
@@ -68,6 +70,15 @@ function PlaceSelect({
         </>
       ) : (
         <optgroup label="Spending">{options("expense")}</optgroup>
+      )}
+      {people.length > 0 && (
+        <optgroup label="Settling up">
+          {people.map((person) => (
+            <option key={person.id} value={`account:${person.id}`}>
+              {moneyIn ? `${person.name} paid you` : `You paid ${person.name}`}
+            </option>
+          ))}
+        </optgroup>
       )}
       {accounts.length > 0 && (
         <optgroup label="Between your own accounts">

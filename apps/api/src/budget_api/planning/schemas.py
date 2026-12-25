@@ -129,6 +129,7 @@ class AllowanceOut(BaseModel):
     held: int
     card_dues: int = Field(description="Owed on cards, less installments of later bills")
     card_later: int = Field(description="EMI installments on cards that later bills will ask for")
+    people_dues: int = Field(description="Owed to people who paid for the user")
     bills: int
     piggy_saved: int
     piggy_planned: int

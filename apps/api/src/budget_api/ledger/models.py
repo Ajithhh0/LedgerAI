@@ -1,7 +1,8 @@
 """The ledger. Money is always whole minor units (paise), and positive means "into".
 
 Everything money moves between is an account: your bank and cards, but also each category.
-Buying lunch for ₹120 posts +12000 to Takeout and -12000 to the bank. The postings of a
+Buying lunch for ₹120 posts +12000 to Takeout and -12000 to the bank. People you share costs
+with are accounts too: above zero they owe you, below it you owe them. The postings of a
 transaction add up to zero, so money can never appear or vanish. The database enforces
 that, and refuses to change or delete what was posted (see the ledger migration).
 """
@@ -29,6 +30,7 @@ class AccountKind(StrEnum):
     BANK = "bank"
     CASH = "cash"
     CARD = "card"
+    PERSON = "person"
     EXPENSE = "expense"
     INCOME = "income"
     EQUITY = "equity"
@@ -36,6 +38,8 @@ class AccountKind(StrEnum):
 
 # Accounts that hold the user's money or debt. The others are categories and balancing.
 MONEY_KINDS = (AccountKind.BANK, AccountKind.CASH, AccountKind.CARD)
+# Where a payment can come from: someone else may have paid for you.
+PAYER_KINDS = (*MONEY_KINDS, AccountKind.PERSON)
 
 
 class TransactionKind(StrEnum):
@@ -51,7 +55,8 @@ class Account(Base):
     __tablename__ = "accounts"
     __table_args__ = (
         CheckConstraint(
-            "kind IN ('bank', 'cash', 'card', 'expense', 'income', 'equity')", name="kind"
+            "kind IN ('bank', 'cash', 'card', 'person', 'expense', 'income', 'equity')",
+            name="kind",
         ),
         # Target for the composite foreign key that keeps postings within one user.
         UniqueConstraint("user_id", "id"),

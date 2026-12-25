@@ -11,6 +11,7 @@ from budget_api.core.clock import today_in
 from budget_api.ledger.models import MONEY_KINDS, Account, AccountKind, Posting, Transaction
 from budget_api.ledger.queries import is_live
 from budget_api.ledger.schemas import minor_unit
+from budget_api.ledger.service import list_people
 from budget_api.planning import commitments, limits
 from budget_api.planning.allowance import work_out
 from budget_api.planning.models import (
@@ -171,6 +172,8 @@ def get_budget(db: Session, user: User) -> BudgetOut:
                 )
         owed += debt
 
+    # What others owe the user isn't counted until it arrives.
+    people_dues = sum(max(0, -person.balance) for person in list_people(db, user))
     settings = get_settings(db, user)
     saved, planned, swept = _piggy_totals(db, user, cycle, today)
     bills = sum(due.amount for due in dues if due.reserved)
@@ -179,6 +182,7 @@ def get_budget(db: Session, user: User) -> BudgetOut:
     result = work_out(
         held=held,
         card_dues=owed,
+        people_dues=people_dues,
         bills=bills,
         piggy_saved=saved,
         piggy_planned=planned,
@@ -198,6 +202,7 @@ def get_budget(db: Session, user: User) -> BudgetOut:
             held=held,
             card_dues=owed,
             card_later=later,
+            people_dues=people_dues,
             bills=bills,
             piggy_saved=saved,
             piggy_planned=planned,

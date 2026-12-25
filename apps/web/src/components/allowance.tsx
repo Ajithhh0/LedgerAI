@@ -51,6 +51,7 @@ export function AllowanceCard() {
   const parts: [string, number][] = [
     ["In bank and cash", allowance.held],
     ["Due on cards", -allowance.card_dues],
+    ["Owed to people", -allowance.people_dues],
     ["Bills and EMIs before then", -allowance.bills],
     ["In piggy banks", -allowance.piggy_saved],
     ["Still planned for piggy banks", -allowance.piggy_planned],

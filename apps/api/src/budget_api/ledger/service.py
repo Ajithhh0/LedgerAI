@@ -15,6 +15,7 @@ from budget_api.core.clock import today_in
 from budget_api.core.errors import AppError
 from budget_api.ledger.models import (
     MONEY_KINDS,
+    PAYER_KINDS,
     Account,
     AccountKind,
     Posting,
@@ -30,6 +31,10 @@ from budget_api.ledger.schemas import (
     CategoryTotal,
     MoneyKind,
     MonthSummary,
+    PersonIn,
+    PersonOut,
+    PersonUpdate,
+    Share,
     TransactionIn,
     TransactionOut,
     TransactionPage,
@@ -37,6 +42,8 @@ from budget_api.ledger.schemas import (
 from budget_api.planning.commitments import check_settlement
 
 Lines = list[tuple[UUID, int]]
+
+CATEGORY_KINDS = (AccountKind.EXPENSE, AccountKind.INCOME)
 
 NOT_FOUND = AppError(404, "not_found", "That no longer exists.")
 NOT_EDITABLE = AppError(409, "not_editable", "That entry can't be changed.")
@@ -118,11 +125,12 @@ def _lines(db: Session, user: User, data: TransactionIn) -> Lines:
     """Turn what the user entered into balanced postings, checking they own both sides."""
     other_id = data.to_account_id if data.kind == "transfer" else data.category_id
     assert other_id is not None  # noqa: S101  (guaranteed by TransactionIn)
+    people = [share.person_id for share in data.shares]
     kinds = {
         account.id: account.kind
         for account in db.scalars(
             select(Account).where(
-                Account.user_id == user.id, Account.id.in_([data.account_id, other_id])
+                Account.user_id == user.id, Account.id.in_([data.account_id, other_id, *people])
             )
         )
     }
@@ -130,12 +138,22 @@ def _lines(db: Session, user: User, data: TransactionIn) -> Lines:
         "expense": (AccountKind.EXPENSE,),
         # Being paid back for something lowers what was spent on it. It isn't income.
         "income": (AccountKind.INCOME, AccountKind.EXPENSE),
-        "transfer": MONEY_KINDS,
+        "transfer": PAYER_KINDS,
     }[data.kind]
-    if kinds.get(data.account_id) not in MONEY_KINDS or kinds.get(other_id) not in allowed:
+    payers = MONEY_KINDS if data.kind == "income" or people else PAYER_KINDS
+    if (
+        kinds.get(data.account_id) not in payers
+        or kinds.get(other_id) not in allowed
+        or any(kinds.get(person) != AccountKind.PERSON for person in people)
+    ):
         raise AppError(422, "unknown_account", "That account or category doesn't exist.")
     into_account = data.amount if data.kind == "income" else -data.amount
-    return [(data.account_id, into_account), (other_id, -into_account)]
+    shared = sum(share.amount for share in data.shares)
+    lines = [(data.account_id, into_account), (other_id, -into_account - shared)]
+    # Paying only for others is no spending of one's own.
+    return [line for line in lines if line[1]] + [
+        (share.person_id, share.amount) for share in data.shares
+    ]
 
 
 def _check_date(user: User, occurred_on: date) -> None:
@@ -170,7 +188,9 @@ def import_entries(db: Session, user: User, entries: list[TransactionIn]) -> int
     includes everything before then. Those entries still count as spending, but one visible
     correction keeps them from changing the balance a second time.
     """
+    people = {person.id for person in list_people(db, user)}
     touched = {i for entry in entries for i in (entry.account_id, entry.to_account_id) if i}
+    touched -= people
     # Always locked in the same order, so two imports can't block each other.
     known_on = {i: _balance_known_on(db, user, i) for i in sorted(touched)}
     counted: dict[UUID, list[tuple[TransactionIn, int]]] = {}
@@ -321,41 +341,89 @@ def _account_out(account: Account, balance: int) -> AccountOut:
     )
 
 
-def list_accounts(db: Session, user: User) -> list[AccountOut]:
+def _with_balances(
+    db: Session, user: User, kinds: tuple[AccountKind, ...]
+) -> list[tuple[Account, int]]:
     rows = db.execute(
         select(Account, func.coalesce(func.sum(Posting.amount), 0))
         .outerjoin(Posting, Posting.account_id == Account.id)
-        .where(Account.user_id == user.id, Account.kind.in_(MONEY_KINDS))
+        .where(Account.user_id == user.id, Account.kind.in_(kinds))
         .group_by(Account.id)
         .order_by(Account.created_at, Account.id)
     )
-    return [_account_out(account, int(balance)) for account, balance in rows]
+    return [(account, int(balance)) for account, balance in rows]
+
+
+def list_accounts(db: Session, user: User) -> list[AccountOut]:
+    return [
+        _account_out(account, balance) for account, balance in _with_balances(db, user, MONEY_KINDS)
+    ]
 
 
 def create_account(db: Session, user: User, data: AccountIn) -> AccountOut:
+    return _account_out(*_open(db, user, data.id, AccountKind(data.kind), data.name, data.balance))
+
+
+def _open(
+    db: Session, user: User, account_id: UUID, kind: AccountKind, name: str, balance: int
+) -> tuple[Account, int]:
+    """Create an account with what is in it. Sending the same one again changes nothing."""
     # Locks the user, so the currency can't change while their first account is added.
     db.refresh(user, with_for_update=True)
-    existing = db.get(Account, data.id)
+    existing = db.get(Account, account_id)
     if existing is not None:
-        if existing.user_id != user.id or (existing.kind, existing.name) != (data.kind, data.name):
+        if existing.user_id != user.id or (existing.kind, existing.name) != (kind, name):
             raise ID_REUSED
-        return _account_out(existing, _balance(db, existing.id))
-    account = Account(id=data.id, user_id=user.id, kind=data.kind.value, name=data.name)
+        return existing, _balance(db, existing.id)
+    account = Account(id=account_id, user_id=user.id, kind=kind.value, name=name)
     try:
         with db.begin_nested():
             db.add(account)
     except IntegrityError as exc:
         raise ID_REUSED from exc
-    if data.balance:
+    if balance:
         _post(
             db,
             user,
-            id=_derived_id(data.id),
+            id=_derived_id(account_id),
             kind=TransactionKind.OPENING,
             occurred_on=today_for(user),
-            lines=[(account.id, data.balance), (_balancing_account(db, user), -data.balance)],
+            lines=[(account.id, balance), (_balancing_account(db, user), -balance)],
         )
-    return _account_out(account, data.balance)
+    return account, balance
+
+
+def list_people(db: Session, user: User) -> list[PersonOut]:
+    people = _with_balances(db, user, (AccountKind.PERSON,))
+    return [_person_out(person, balance) for person, balance in people]
+
+
+def _person_out(person: Account, balance: int) -> PersonOut:
+    return PersonOut(id=person.id, name=person.name, archived=person.archived, balance=balance)
+
+
+def create_person(db: Session, user: User, data: PersonIn) -> PersonOut:
+    return _person_out(*_open(db, user, data.id, AccountKind.PERSON, data.name, data.balance))
+
+
+def update_person(db: Session, user: User, person_id: UUID, data: PersonUpdate) -> PersonOut:
+    person = db.scalar(
+        select(Account)
+        .where(
+            Account.user_id == user.id,
+            Account.id == person_id,
+            Account.kind == AccountKind.PERSON,
+        )
+        .with_for_update()
+    )
+    if person is None:
+        raise NOT_FOUND
+    balance = _balance(db, person.id)
+    if data.archived and balance:
+        raise AppError(409, "not_settled", f"Settle up with {person.name} first.")
+    for field, value in data.model_dump(exclude_none=True).items():
+        setattr(person, field, value)
+    return _person_out(person, balance)
 
 
 def update_account(db: Session, user: User, account_id: UUID, data: AccountUpdate) -> AccountOut:
@@ -395,7 +463,7 @@ def list_categories(db: Session, user: User) -> Iterable[Account]:
 
 
 def has_money_accounts(db: Session, user: User) -> bool:
-    found = select(Account.id).where(Account.user_id == user.id, Account.kind.in_(MONEY_KINDS))
+    found = select(Account.id).where(Account.user_id == user.id, Account.kind.in_(PAYER_KINDS))
     return db.scalar(found.limit(1)) is not None
 
 
@@ -428,27 +496,27 @@ def _present(db: Session, user: User, transactions: list[Transaction]) -> list[T
     }
     result = []
     for tx in transactions:
-        source, target = tx.postings  # ordered by amount: money leaves the first
-        if tx.kind == TransactionKind.TRANSFER:
-            account, other, amount = source, target, target.amount
-        else:
-            account, other = (
-                (source, target) if kinds[source.account_id] in MONEY_KINDS else (target, source)
-            )
-            amount = -account.amount if tx.kind == TransactionKind.EXPENSE else account.amount
         is_transfer = tx.kind == TransactionKind.TRANSFER
-        has_category = tx.kind in (TransactionKind.EXPENSE, TransactionKind.INCOME)
+        is_expense = tx.kind == TransactionKind.EXPENSE
+        if is_transfer or is_expense:
+            account = tx.postings[0]  # ordered by amount: money leaves the first
+        else:
+            account = next(p for p in tx.postings if kinds[p.account_id] in PAYER_KINDS)
+        others = [p for p in tx.postings if p is not account]
+        category = next((p for p in others if kinds[p.account_id] in CATEGORY_KINDS), None)
+        shares = [p for p in others if is_expense and kinds[p.account_id] == AccountKind.PERSON]
         result.append(
             TransactionOut(
                 id=tx.id,
                 kind=TransactionKind(tx.kind),
-                amount=amount,
+                amount=-account.amount if is_transfer or is_expense else account.amount,
                 currency=Currency(tx.currency),
                 occurred_on=tx.occurred_on,
                 note=tx.note,
                 account_id=account.account_id,
-                category_id=other.account_id if has_category else None,
-                to_account_id=other.account_id if is_transfer else None,
+                category_id=category.account_id if category else None,
+                to_account_id=others[0].account_id if is_transfer else None,
+                shares=[Share(person_id=p.account_id, amount=p.amount) for p in shares],
                 commitment_id=tx.commitment_id,
                 due_on=tx.due_on,
             )
@@ -457,11 +525,14 @@ def _present(db: Session, user: User, transactions: list[Transaction]) -> list[T
 
 
 def list_transactions(
-    db: Session, user: User, *, cursor: UUID | None, limit: int
+    db: Session, user: User, *, cursor: UUID | None, limit: int, person_id: UUID | None = None
 ) -> TransactionPage:
     """Newest first, leaving out cancelled entries and the reversals that cancelled them."""
     order = (Transaction.occurred_on, Transaction.created_at, Transaction.id)
     query = select(Transaction).where(Transaction.user_id == user.id, is_live())
+    if person_id is not None:
+        with_them = select(Posting.transaction_id).where(Posting.account_id == person_id)
+        query = query.where(Transaction.id.in_(with_them))
     if cursor is not None:
         after = _find(db, user, cursor)
         if after is None:

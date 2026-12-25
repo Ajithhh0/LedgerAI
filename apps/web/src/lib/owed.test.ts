@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Account, Budget, CardLoan, Commitment } from "@budget/api-client";
+import type { Account, Budget, CardLoan, Commitment, Person } from "@budget/api-client";
 import { whatIsOwed } from "./owed.ts";
 
 const plan = (over: Partial<Commitment>) =>
@@ -18,7 +18,7 @@ const plan = (over: Partial<Commitment>) =>
     ...over,
   }) as Commitment;
 const budget = {
-  allowance: { bills: 900, card_dues: 75 },
+  allowance: { bills: 900, card_dues: 75, people_dues: 30 },
   card_bills: [{ account_id: "card", left: 75, due_on: "2027-01-11" }],
 } as Budget;
 
@@ -45,6 +45,10 @@ test("adds up debts once and what leaves every month", () => {
       plan({ kind: "emi", name: "Stopped", installments_left: 3, archived: true }),
     ],
     [{ monthly: 48, outstanding: 348 } as CardLoan],
+    [
+      { id: "a", name: "Ravi", balance: -30 },
+      { id: "b", name: "Owes me", balance: 500 },
+    ] as Person[],
     budget,
   );
   assert.deepEqual(
@@ -53,10 +57,11 @@ test("adds up debts once and what leaves every month", () => {
       ["Card", 424], // its EMIs are inside this figure already
       ["Bike", 200],
       ["Laptop", 600],
+      ["Ravi", 30],
     ],
   );
-  assert.equal(owed.total, 1224);
+  assert.equal(owed.total, 1254);
   assert.deepEqual(owed.each, { bills: 800, emis: 75, cardEmis: 48 });
   assert.equal(owed.everyMonth, 923);
-  assert.equal(owed.beforePayday, 975);
+  assert.equal(owed.beforePayday, 1005);
 });

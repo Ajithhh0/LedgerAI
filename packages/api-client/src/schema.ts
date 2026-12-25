@@ -125,6 +125,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bills/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan Bill
+         * @description Read a photo of a bill. Saves nothing, the photo included.
+         */
+        post: operations["scan_bill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/budget": {
         parameters: {
             query?: never;
@@ -334,6 +354,44 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List People
+         * @description People costs are shared with, and what is owed either way.
+         */
+        get: operations["list_people"];
+        put?: never;
+        /** Create Person */
+        post: operations["create_person"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/people/{person_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Person */
+        patch: operations["update_person"];
         trace?: never;
     };
     "/api/v1/piggy-banks": {
@@ -621,6 +679,11 @@ export interface components {
              * @description None when no income is set up
              */
             payday_name: string | null;
+            /**
+             * People Dues
+             * @description Owed to people who paid for the user
+             */
+            people_dues: number;
             /** Piggy Planned */
             piggy_planned: number;
             /** Piggy Saved */
@@ -652,6 +715,13 @@ export interface components {
              * @description Identifies this correction, so a retry is safe
              */
             id: string;
+        };
+        /** BillItemOut */
+        BillItemOut: {
+            /** Amount */
+            amount: number;
+            /** Name */
+            name: string;
         };
         /** BillOut */
         BillOut: {
@@ -1192,6 +1262,49 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** PersonIn */
+        PersonIn: {
+            /**
+             * Balance
+             * @description Above zero when they already owe you
+             * @default 0
+             */
+            balance: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** PersonOut */
+        PersonOut: {
+            /** Archived */
+            archived: boolean;
+            /**
+             * Balance
+             * @description Above zero they owe you, below it you owe them
+             */
+            balance: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * PersonUpdate
+         * @description Fields left out stay as they are.
+         */
+        PersonUpdate: {
+            /** Archived */
+            archived?: boolean | null;
+            /** Name */
+            name?: string | null;
+        };
         /** PiggyBanksOut */
         PiggyBanksOut: {
             /** Items */
@@ -1367,6 +1480,31 @@ export interface components {
              */
             id: string;
         };
+        /** ScanIn */
+        ScanIn: {
+            /**
+             * Photo
+             * Format: base64
+             * @description A JPEG or PNG, base64
+             */
+            photo: string;
+        };
+        /** ScanOut */
+        ScanOut: {
+            /**
+             * Adds Up
+             * @description The items and charges read come to the printed total
+             */
+            adds_up: boolean;
+            /** Billed On */
+            billed_on: string | null;
+            /** Items */
+            items: components["schemas"]["BillItemOut"][];
+            /** Shop */
+            shop: string;
+            /** Total */
+            total: number | null;
+        };
         /** SettingsIn */
         SettingsIn: {
             /**
@@ -1394,6 +1532,19 @@ export interface components {
             due_on: string;
             /** Name */
             name: string;
+        };
+        /** Share */
+        Share: {
+            /**
+             * Amount
+             * @description Minor units, e.g. paise
+             */
+            amount: number;
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
         };
         /** SkipIn */
         SkipIn: {
@@ -1441,7 +1592,7 @@ export interface components {
             /**
              * Account Id
              * Format: uuid
-             * @description Paid from, or received into for income
+             * @description Paid from, or received into for income. A person, when they paid for you.
              */
             account_id: string;
             /**
@@ -1486,8 +1637,14 @@ export interface components {
              */
             occurred_on: string;
             /**
+             * Shares
+             * @description Parts of an expense others owe you for. The rest is your own spending.
+             * @default []
+             */
+            shares: components["schemas"]["Share"][];
+            /**
              * To Account Id
-             * @description For transfers
+             * @description For transfers. A person, when settling up or lending.
              */
             to_account_id?: string | null;
         };
@@ -1528,6 +1685,11 @@ export interface components {
              * Format: date
              */
             occurred_on: string;
+            /**
+             * Shares
+             * @description What others owe of `amount`
+             */
+            shares: components["schemas"]["Share"][];
             /** To Account Id */
             to_account_id: string | null;
         };
@@ -1952,6 +2114,48 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scan_bill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2523,6 +2727,148 @@ export interface operations {
             };
         };
     };
+    list_people: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_person: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_person: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_piggy_banks: {
         parameters: {
             query?: never;
@@ -2959,6 +3305,7 @@ export interface operations {
             query?: {
                 cursor?: string | null;
                 limit?: number;
+                person_id?: string | null;
             };
             header?: never;
             path?: never;

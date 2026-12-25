@@ -54,6 +54,26 @@ class AccountOut(BaseModel):
     balance: int = Field(description="Minor units. Negative when owed.")
 
 
+class PersonIn(BaseModel):
+    id: UUID
+    name: Name
+    balance: Balance = Field(default=0, description="Above zero when they already owe you")
+
+
+class PersonUpdate(BaseModel):
+    """Fields left out stay as they are."""
+
+    name: Name | None = None
+    archived: bool | None = None
+
+
+class PersonOut(BaseModel):
+    id: UUID
+    name: str
+    archived: bool
+    balance: int = Field(description="Above zero they owe you, below it you owe them")
+
+
 class CategoryOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -63,15 +83,29 @@ class CategoryOut(BaseModel):
     key: str | None
 
 
+class Share(BaseModel):
+    person_id: UUID
+    amount: Amount
+
+
 class TransactionIn(BaseModel):
     id: UUID = Field(description="Chosen by the client, so a retry cannot create a duplicate")
     kind: Literal["expense", "income", "transfer"]
     amount: Amount
     occurred_on: date
     note: Note = ""
-    account_id: UUID = Field(description="Paid from, or received into for income")
+    account_id: UUID = Field(
+        description="Paid from, or received into for income. A person, when they paid for you."
+    )
     category_id: UUID | None = Field(default=None, description="For expense and income")
-    to_account_id: UUID | None = Field(default=None, description="For transfers")
+    to_account_id: UUID | None = Field(
+        default=None, description="For transfers. A person, when settling up or lending."
+    )
+    shares: list[Share] = Field(
+        default=[],
+        max_length=50,
+        description="Parts of an expense others owe you for. The rest is your own spending.",
+    )
 
     commitment_id: UUID | None = Field(default=None, description="The bill or income it settles")
     due_on: date | None = Field(default=None, description="Which due date of it")
@@ -80,6 +114,13 @@ class TransactionIn(BaseModel):
     def check_shape(self) -> "TransactionIn":
         if (self.commitment_id is None) != (self.due_on is None):
             raise ValueError("commitment_id and due_on go together")
+        if self.shares:
+            if self.kind != "expense":
+                raise ValueError("Only an expense can be shared")
+            if len({share.person_id for share in self.shares}) < len(self.shares):
+                raise ValueError("Each person has one share")
+            if sum(share.amount for share in self.shares) > self.amount:
+                raise ValueError("The shares are more than what was paid")
         if self.kind == "transfer":
             if self.to_account_id is None or self.category_id is not None:
                 raise ValueError("A transfer needs to_account_id and no category_id")
@@ -106,6 +147,7 @@ class TransactionOut(BaseModel):
     account_id: UUID
     category_id: UUID | None
     to_account_id: UUID | None
+    shares: list[Share] = Field(description="What others owe of `amount`")
     commitment_id: UUID | None
     due_on: date | None
 

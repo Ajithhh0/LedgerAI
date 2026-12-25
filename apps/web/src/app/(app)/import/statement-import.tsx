@@ -6,17 +6,10 @@ import { useState, type FormEvent } from "react";
 import { TextField } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { api, ApiError, unwrap } from "@/lib/api";
+import { toBase64 } from "@/lib/files";
 import { NEW_ACCOUNT, Review } from "./review";
 
 const MAX_BYTES = 5 * 1024 * 1024;
-
-const toBase64 = (file: File) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
-    reader.onerror = () => reject(new Error("That file couldn't be read. Choose it again."));
-    reader.readAsDataURL(file);
-  });
 
 export function StatementImport() {
   const [file, setFile] = useState<File>();

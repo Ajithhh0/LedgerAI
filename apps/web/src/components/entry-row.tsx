@@ -7,7 +7,8 @@ import { useEntrySheet, type EntryTarget } from "@/components/entry-sheet";
 import { categoryIcon, kindIcon } from "@/components/icons";
 import type { QueuedEntry } from "@/lib/local-db";
 import { formatMoney } from "@/lib/money";
-import { accountsQuery, categoriesQuery, meQuery } from "@/lib/queries";
+import { accountsQuery, categoriesQuery, meQuery, peopleQuery } from "@/lib/queries";
+import { ownPart } from "@/lib/split";
 import { cn } from "@/lib/utils";
 
 const isEditable = (entry: Transaction | TransactionInput): entry is EntryTarget["entry"] =>
@@ -24,20 +25,42 @@ export function EntryRow({
   const { data: user } = useQuery(meQuery);
   const { data: accounts } = useQuery(accountsQuery);
   const { data: categories } = useQuery(categoriesQuery);
+  const { data: people } = useQuery(peopleQuery);
 
-  const accountName = (id?: string | null) => accounts?.find((a) => a.id === id)?.name ?? "Account";
+  const personName = (id?: string | null) => people?.find((person) => person.id === id)?.name;
+  const accountName = (id?: string | null) =>
+    accounts?.find((a) => a.id === id)?.name ?? personName(id) ?? "Account";
+  const payer = personName(entry.account_id);
+  const payee = personName(entry.to_account_id);
   const category = categories?.find((c) => c.id === entry.category_id);
   const account = accountName(entry.account_id);
   const what = {
-    expense: category?.name ?? "Spent",
+    expense: category?.name ?? (entry.shares?.length ? "Paid for others" : "Spent"),
     income: category?.name ?? "Received",
-    transfer: `Moved to ${accountName(entry.to_account_id)}`,
-    opening: "Opening balance",
+    transfer: payer
+      ? `${payer} paid you`
+      : payee
+        ? `You paid ${payee}`
+        : `Moved to ${accountName(entry.to_account_id)}`,
+    opening: payer ? "Owed from before" : "Opening balance",
     adjustment: "Balance correction",
     reversal: "Cancelled",
   }[entry.kind];
   const icon = category ? categoryIcon(category.key) : kindIcon(entry.kind);
-  const money = formatMoney(entry.amount, user?.currency ?? "INR");
+  const currency = user?.currency ?? "INR";
+  const money = formatMoney(entry.amount, currency);
+  // For money between people, the account is where it came from or went.
+  const place =
+    payer && entry.kind === "transfer"
+      ? accountName(entry.to_account_id)
+      : payer && entry.kind === "expense"
+        ? `Paid by ${payer}`
+        : account;
+  const details = [
+    entry.note && what,
+    entry.shares?.length && `Your part ${formatMoney(ownPart(entry), currency)}`,
+    place,
+  ].filter(Boolean);
 
   const content = (
     <>
@@ -52,7 +75,7 @@ export function EntryRow({
             queued?.error && "whitespace-normal text-destructive",
           )}
         >
-          {queued?.error ?? (entry.note ? `${what} · ${account}` : account)}
+          {queued?.error ?? details.join(" · ")}
         </span>
       </span>
       <span className={cn("font-medium tabular-nums", entry.kind === "income" && "text-primary")}>

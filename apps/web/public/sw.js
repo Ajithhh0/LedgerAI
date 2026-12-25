@@ -1,7 +1,7 @@
 // Lets the installed app open without a connection. It stores only the app itself: pages
 // are empty shells, and anything under /api is never touched, so no personal data is here.
 
-const PAGES = ["/", "/accounts", "/activity", "/budget", "/savings", "/settings"];
+const PAGES = ["/", "/accounts", "/activity", "/budget", "/savings", "/settings", "/split"];
 const PAGE_CACHE = "pages-v1";
 const ASSET_CACHE = "assets-v1"; // file names change with their content, so never stale
 const PATIENCE_MS = 2500; // a sleeping server doesn't refuse, it just never answers

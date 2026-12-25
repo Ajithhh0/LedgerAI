@@ -157,6 +157,11 @@
             "description": "None when no income is set up",
             "title": "Payday Name"
           },
+          "people_dues": {
+            "description": "Owed to people who paid for the user",
+            "title": "People Dues",
+            "type": "integer"
+          },
           "piggy_planned": {
             "title": "Piggy Planned",
             "type": "integer"
@@ -184,6 +189,7 @@
           "held",
           "card_dues",
           "card_later",
+          "people_dues",
           "bills",
           "piggy_saved",
           "piggy_planned",
@@ -230,6 +236,24 @@
           "balance"
         ],
         "title": "BalanceIn",
+        "type": "object"
+      },
+      "BillItemOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "amount"
+        ],
+        "title": "BillItemOut",
         "type": "object"
       },
       "BillOut": {
@@ -1431,6 +1455,96 @@
         "title": "PendingLimit",
         "type": "object"
       },
+      "PersonIn": {
+        "properties": {
+          "balance": {
+            "default": 0,
+            "description": "Above zero when they already owe you",
+            "maximum": 10000000000000.0,
+            "minimum": -10000000000000.0,
+            "title": "Balance",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PersonIn",
+        "type": "object"
+      },
+      "PersonOut": {
+        "properties": {
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "balance": {
+            "description": "Above zero they owe you, below it you owe them",
+            "title": "Balance",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "archived",
+          "balance"
+        ],
+        "title": "PersonOut",
+        "type": "object"
+      },
+      "PersonUpdate": {
+        "description": "Fields left out stay as they are.",
+        "properties": {
+          "archived": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "PersonUpdate",
+        "type": "object"
+      },
       "PiggyBanksOut": {
         "properties": {
           "items": {
@@ -1822,6 +1936,75 @@
         "title": "ReversalIn",
         "type": "object"
       },
+      "ScanIn": {
+        "properties": {
+          "photo": {
+            "contentMediaType": "application/octet-stream",
+            "description": "A JPEG or PNG, base64",
+            "format": "base64",
+            "maxLength": 10485760,
+            "title": "Photo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "photo"
+        ],
+        "title": "ScanIn",
+        "type": "object"
+      },
+      "ScanOut": {
+        "properties": {
+          "adds_up": {
+            "description": "The items and charges read come to the printed total",
+            "title": "Adds Up",
+            "type": "boolean"
+          },
+          "billed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billed On"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BillItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "shop": {
+            "title": "Shop",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "shop",
+          "billed_on",
+          "items",
+          "total",
+          "adds_up"
+        ],
+        "title": "ScanOut",
+        "type": "object"
+      },
       "SettingsIn": {
         "properties": {
           "buffer": {
@@ -1869,6 +2052,28 @@
           "name"
         ],
         "title": "SettlesOut",
+        "type": "object"
+      },
+      "Share": {
+        "properties": {
+          "amount": {
+            "description": "Minor units, e.g. paise",
+            "exclusiveMinimum": 0.0,
+            "maximum": 10000000000000.0,
+            "title": "Amount",
+            "type": "integer"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "amount"
+        ],
+        "title": "Share",
         "type": "object"
       },
       "SkipIn": {
@@ -1963,7 +2168,7 @@
       "TransactionIn": {
         "properties": {
           "account_id": {
-            "description": "Paid from, or received into for income",
+            "description": "Paid from, or received into for income. A person, when they paid for you.",
             "format": "uuid",
             "title": "Account Id",
             "type": "string"
@@ -2040,6 +2245,16 @@
             "title": "Occurred On",
             "type": "string"
           },
+          "shares": {
+            "default": [],
+            "description": "Parts of an expense others owe you for. The rest is your own spending.",
+            "items": {
+              "$ref": "#/components/schemas/Share"
+            },
+            "maxItems": 50,
+            "title": "Shares",
+            "type": "array"
+          },
           "to_account_id": {
             "anyOf": [
               {
@@ -2050,7 +2265,7 @@
                 "type": "null"
               }
             ],
-            "description": "For transfers",
+            "description": "For transfers. A person, when settling up or lending.",
             "title": "To Account Id"
           }
         },
@@ -2144,6 +2359,14 @@
             "title": "Occurred On",
             "type": "string"
           },
+          "shares": {
+            "description": "What others owe of `amount`",
+            "items": {
+              "$ref": "#/components/schemas/Share"
+            },
+            "title": "Shares",
+            "type": "array"
+          },
           "to_account_id": {
             "anyOf": [
               {
@@ -2167,6 +2390,7 @@
           "account_id",
           "category_id",
           "to_account_id",
+          "shares",
           "commitment_id",
           "due_on"
         ],
@@ -2756,6 +2980,58 @@
         "summary": "Register",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/bills/scan": {
+      "post": {
+        "description": "Read a photo of a bill. Saves nothing, the photo included.",
+        "operationId": "scan_bill",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Scan Bill",
+        "tags": [
+          "bills"
         ]
       }
     },
@@ -3448,6 +3724,184 @@
         ]
       }
     },
+    "/api/v1/people": {
+      "get": {
+        "description": "People costs are shared with, and what is owed either way.",
+        "operationId": "list_people",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PersonOut"
+                  },
+                  "title": "Response List People",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "List People",
+        "tags": [
+          "ledger"
+        ]
+      },
+      "post": {
+        "operationId": "create_person",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Person",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/api/v1/people/{person_id}": {
+      "patch": {
+        "operationId": "update_person",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Person Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Person",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
     "/api/v1/piggy-banks": {
       "get": {
         "operationId": "list_piggy_banks",
@@ -4017,6 +4471,23 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Person Id"
             }
           }
         ],

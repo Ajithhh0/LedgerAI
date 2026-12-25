@@ -13,7 +13,13 @@ from sqlalchemy.orm import Session
 from budget_api.auth.models import User
 from budget_api.core.errors import AppError
 from budget_api.ledger import service as ledger
-from budget_api.ledger.models import MONEY_KINDS, Account, Posting, Transaction, TransactionKind
+from budget_api.ledger.models import (
+    PAYER_KINDS,
+    Account,
+    Posting,
+    Transaction,
+    TransactionKind,
+)
 from budget_api.ledger.queries import is_live
 from budget_api.ledger.schemas import AccountIn, MoneyKind, TransactionIn
 from budget_api.planning import commitments
@@ -222,7 +228,7 @@ def _settles(
 def _learned(
     db: Session, user: User, account_id: UUID | None, names: set[str]
 ) -> dict[tuple[bool, str], tuple[UUID | None, UUID | None]]:
-    """Where the user last put each of these names: a category, or another account."""
+    """Where the user last put each of these names: a category, another account or a person."""
     rows = db.execute(
         select(Transaction.note, Posting.amount, Account.id, Account.kind)
         .join(Posting, Posting.transaction_id == Transaction.id)
@@ -233,7 +239,7 @@ def _learned(
             Transaction.kind.in_(ENTERED_KINDS),
             Account.archived.is_(False),
             or_(
-                Account.kind.not_in(MONEY_KINDS),
+                Account.kind.not_in(PAYER_KINDS),
                 # For a transfer, the side that isn't this statement's account.
                 (Transaction.kind == TransactionKind.TRANSFER) & (Account.id != account_id),
             ),
@@ -243,7 +249,7 @@ def _learned(
     )
     # Money going into the other side came out of the account, and the reverse.
     return {
-        (amount < 0, note): (None, other_id) if kind in MONEY_KINDS else (other_id, None)
+        (amount < 0, note): (None, other_id) if kind in PAYER_KINDS else (other_id, None)
         for note, amount, other_id, kind in rows
     }
 

@@ -39,7 +39,8 @@ def test_known_loan() -> None:
 def spend_plan(**changes: int) -> dict[str, int]:
     base = {
         "held": 50_000_00,
-        "card_dues": 5_000_00,
+        "card_dues": 4_000_00,
+        "people_dues": 1_000_00,
         "bills": 20_000_00,
         "piggy_saved": 2_000_00,
         "piggy_planned": 1_000_00,

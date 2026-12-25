@@ -15,6 +15,9 @@ from budget_api.ledger.schemas import (
     BalanceIn,
     CategoryOut,
     MonthSummary,
+    PersonIn,
+    PersonOut,
+    PersonUpdate,
     ReversalIn,
     TransactionIn,
     TransactionOut,
@@ -44,6 +47,22 @@ def correct_balance(account_id: UUID, data: BalanceIn, user: CurrentUser, db: Db
     return service.correct_balance(db, user, account_id, data)
 
 
+@router.get("/people")
+def list_people(user: CurrentUser, db: Db) -> list[PersonOut]:
+    """People costs are shared with, and what is owed either way."""
+    return service.list_people(db, user)
+
+
+@router.post("/people", responses=errors(409))
+def create_person(data: PersonIn, user: CurrentUser, db: Db) -> PersonOut:
+    return service.create_person(db, user, data)
+
+
+@router.patch("/people/{person_id}", responses=errors(404, 409))
+def update_person(person_id: UUID, data: PersonUpdate, user: CurrentUser, db: Db) -> PersonOut:
+    return service.update_person(db, user, person_id, data)
+
+
 @router.get("/categories")
 def list_categories(user: CurrentUser, db: Db) -> list[CategoryOut]:
     return [CategoryOut.model_validate(c) for c in service.list_categories(db, user)]
@@ -55,8 +74,9 @@ def list_transactions(
     db: Db,
     cursor: UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    person_id: UUID | None = None,
 ) -> TransactionPage:
-    return service.list_transactions(db, user, cursor=cursor, limit=limit)
+    return service.list_transactions(db, user, cursor=cursor, limit=limit, person_id=person_id)
 
 
 @router.post("/transactions", responses=errors(409))

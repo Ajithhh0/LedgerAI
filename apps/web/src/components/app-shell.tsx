@@ -8,6 +8,7 @@ import {
   PiggyBank,
   ReceiptText,
   Settings,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { motion } from "motion/react";
@@ -20,16 +21,17 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { ApiError } from "@/lib/api";
-import { categoriesQuery, meQuery } from "@/lib/queries";
+import { categoriesQuery, meQuery, peopleQuery } from "@/lib/queries";
 import { switchSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 const NAV: { href: string; label: string; icon: LucideIcon; wideOnly?: boolean }[] = [
   { href: "/", label: "Today", icon: CalendarCheck },
   { href: "/activity", label: "Activity", icon: ReceiptText },
-  // Five tabs is all a phone has room for. There, Today and Settings link to accounts.
+  // Six tabs is all a phone has room for. There, Today and Settings link to accounts.
   { href: "/accounts", label: "Accounts", icon: Landmark, wideOnly: true },
   { href: "/budget", label: "Budget", icon: ChartPie },
+  { href: "/split", label: "Split", icon: Users },
   { href: "/savings", label: "Savings", icon: PiggyBank },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
@@ -87,6 +89,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const error = hydrated ? me.error : null;
   // Loaded up front, so adding an entry works if the connection drops later.
   useQuery({ ...categoriesQuery, enabled: !!user });
+  useQuery({ ...peopleQuery, enabled: !!user });
   const signedOut = error instanceof ApiError && error.status === 401;
 
   useEffect(() => {

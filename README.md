@@ -1,7 +1,7 @@
 # Budget Planner
 
 A strict monthly budget planner you host yourself. Early development: accounts, budgets, bills,
-EMIs, streaks, piggy banks, offline use on your phone and statement import (Federal Bank, SBI Card)
+EMIs, streaks, piggy banks, splitting bills, offline use on your phone and statement import (Federal Bank, SBI Card)
 work.
 
 ## Run it
@@ -50,6 +50,16 @@ time the app is open and can reach the computer. `tailscale serve reset` undoes 
 - **The streak** counts full days with no takeout among your entries. Nothing to answer; tea and
   snacks don't break it.
 - **Piggy banks** set money aside inside your own accounts. Nothing is moved at your bank.
+
+## Splitting bills
+
+Take a photo of a bill, say who had what, and the app keeps track of who owes whom. Tax and
+discounts are shared in proportion. Only your own part counts as spending, and what you owe people
+is held back from what's safe to spend. Payments already in your entries can be split instead of
+added again, and lines on a bank statement can settle up with someone.
+
+Bills are read by macOS on the computer running the server. Photos aren't stored or sent anywhere.
+On other systems, bills are entered by hand.
 
 ## Importing statements
 

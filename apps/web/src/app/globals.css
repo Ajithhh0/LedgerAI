@@ -92,12 +92,13 @@
   }
 }
 
-/* Page changes: old page fades out, new one rises in. */
+/* Page changes: old page fades out, new one rises in. Browsers drop taps until this ends, so
+   it is over before anyone could aim one. */
 ::view-transition-old(.page) {
-  animation: page-out 120ms ease-in both;
+  animation: page-out 80ms ease-in both;
 }
 ::view-transition-new(.page) {
-  animation: page-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) 60ms both;
+  animation: page-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1) 20ms both;
 }
 @keyframes page-out {
   to {

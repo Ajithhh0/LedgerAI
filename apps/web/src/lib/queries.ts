@@ -11,6 +11,21 @@ export const accountsQuery = queryOptions({
   queryFn: () => unwrap(api.GET("/api/v1/accounts")),
 });
 
+export const peopleQuery = queryOptions({
+  queryKey: ["ledger", "people"],
+  queryFn: () => unwrap(api.GET("/api/v1/people")),
+});
+
+/** Bills shared with one person and money paid either way, newest first. */
+export const personHistoryQuery = (personId: string) =>
+  queryOptions({
+    queryKey: ["ledger", "people", personId],
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/v1/transactions", { params: { query: { person_id: personId, limit: 50 } } }),
+      ),
+  });
+
 export const summaryQuery = queryOptions({
   queryKey: ["ledger", "summary"],
   queryFn: () => unwrap(api.GET("/api/v1/summary")),

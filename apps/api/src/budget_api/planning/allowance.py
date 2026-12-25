@@ -14,6 +14,7 @@ def work_out(
     *,
     held: int,
     card_dues: int,
+    people_dues: int,
     bills: int,
     piggy_saved: int,
     piggy_planned: int,
@@ -29,7 +30,7 @@ def work_out(
     the day's figure steady while spending counts against it one for one. Overspending is
     never forgiven: it lowers `free`, and so every later day. Rounded down to whole `unit`s.
     """
-    free = held - card_dues - bills - piggy_saved - piggy_planned - buffer
+    free = held - card_dues - people_dues - bills - piggy_saved - piggy_planned - buffer
     used_today = spent_today + swept_today
     daily = max(0, (free + used_today) // days) // unit * unit
     return Allowance(free=free, daily=daily, left_today=daily - used_today)

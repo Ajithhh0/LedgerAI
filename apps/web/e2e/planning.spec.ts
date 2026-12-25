@@ -189,7 +189,7 @@ test("the streak and what is owed come from the entries and plans", async ({ pag
   const owed = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: "What you owe" }) });
-  await expect(owed.getByRole("heading", { name: /^Total on cards/ })).toContainText("₹64,000");
+  await expect(owed.getByRole("heading", { name: /^Total owed/ })).toContainText("₹64,000");
   await expect(owed.getByRole("heading", { name: /^Goes out/ })).toContainText("₹12,500");
   if (process.env.SHOTS) {
     const project = test.info().project.name;

@@ -10,8 +10,10 @@ dependencies = [
   "email-validator>=2.2",
   "fastapi>=0.168",
   "pdfplumber>=0.11.11",
+  "pillow>=11",
   "psycopg[binary]>=3.3",
   "pydantic-settings>=2.16",
+  "pyobjc-framework-vision>=11 ; sys_platform == 'darwin'",
   "sqlalchemy>=2.1",
   "tzdata",
   "uvicorn[standard]>=0.58",
@@ -47,6 +49,10 @@ select = ["E", "F", "I", "UP", "B", "SIM", "S", "RUF"]
 [tool.mypy]
 strict = true
 files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = "Vision"
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

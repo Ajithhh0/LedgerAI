@@ -6,16 +6,23 @@ import Link from "next/link";
 import { useMoney } from "@/hooks/use-money";
 import { monthAndYear, shortDate } from "@/lib/dates";
 import { whatIsOwed, type Debt } from "@/lib/owed";
-import { accountsQuery, budgetQuery, cardLoansQuery, commitmentsQuery } from "@/lib/queries";
+import {
+  accountsQuery,
+  budgetQuery,
+  cardLoansQuery,
+  commitmentsQuery,
+  peopleQuery,
+} from "@/lib/queries";
 
 function useOwed() {
   const { data: accounts } = useQuery(accountsQuery);
   const { data: commitments } = useQuery(commitmentsQuery);
   const { data: cardLoans } = useQuery(cardLoansQuery);
   const { data: budget } = useQuery(budgetQuery);
+  const { data: people } = useQuery(peopleQuery);
   // A total with a part missing would be wrong, so wait for all of them.
-  if (!accounts || !commitments || !cardLoans || !budget) return null;
-  const owed = whatIsOwed(accounts, commitments, cardLoans, budget);
+  if (!accounts || !commitments || !cardLoans || !budget || !people) return null;
+  const owed = whatIsOwed(accounts, commitments, cardLoans, people, budget);
   return owed.total || owed.everyMonth ? { ...owed, allowance: budget.allowance } : null;
 }
 
@@ -82,6 +89,7 @@ export function WhatYouOwe() {
   const upcoming: [string, number][] = [
     ["Bills and EMIs", allowance.bills],
     ["Cards", allowance.card_dues],
+    ["People", allowance.people_dues],
   ];
   const monthly: [string, number][] = [
     ["Bills", each.bills],
@@ -104,7 +112,7 @@ export function WhatYouOwe() {
       <div className="divide-y rounded-2xl border bg-card px-5 *:py-5">
         {owed.total > 0 && (
           <div>
-            <Total title="Total on cards and loans" amount={money(owed.total)} />
+            <Total title="Total owed" amount={money(owed.total)} />
             <dl className="space-y-2 tabular-nums">
               {owed.debts.map((debt) => (
                 <Row

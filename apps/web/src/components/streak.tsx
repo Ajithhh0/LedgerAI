@@ -13,6 +13,7 @@ import { useMoney } from "@/hooks/use-money";
 import { dayLabel, daysBetween, todayIn, weekdayLetter } from "@/lib/dates";
 import type { QueuedEntry } from "@/lib/local-db";
 import { categoriesQuery, meQuery, streakQuery } from "@/lib/queries";
+import { ownPart } from "@/lib/split";
 import { cn } from "@/lib/utils";
 
 const count = (days: number) => `${days} ${days === 1 ? "day" : "days"}`;
@@ -95,7 +96,7 @@ export function StreakPanel() {
   const { current, best, last, days, today } = streak;
   const broken = days.filter(({ state }) => state === "takeout");
   const shown = broken.find(({ day }) => day === picked) ?? broken.at(-1);
-  const spent = shown?.entries.reduce((sum, { entry }) => sum + entry.amount, 0) ?? 0;
+  const spent = shown?.entries.reduce((sum, { entry }) => sum + ownPart(entry), 0) ?? 0;
 
   return (
     <section>

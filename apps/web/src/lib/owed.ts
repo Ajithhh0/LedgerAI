@@ -1,4 +1,4 @@
-import type { Account, Budget, CardLoan, Commitment } from "@budget/api-client";
+import type { Account, Budget, CardLoan, Commitment, Person } from "@budget/api-client";
 
 export interface Debt {
   id: string;
@@ -21,6 +21,7 @@ export function whatIsOwed(
   accounts: Account[],
   commitments: Commitment[],
   cardLoans: CardLoan[],
+  people: Person[],
   budget: Budget,
 ) {
   const cards: Debt[] = accounts
@@ -44,7 +45,8 @@ export function whatIsOwed(
     endsOn: emi.ends_on,
     estimated: !emi.loan,
   }));
-  const debts = [...cards, ...loans].filter(({ amount }) => amount > 0);
+  const friends: Debt[] = people.map(({ id, name, balance }) => ({ id, name, amount: -balance }));
+  const debts = [...cards, ...loans, ...friends].filter(({ amount }) => amount > 0);
 
   const monthly = (items: Commitment[]) =>
     items.reduce((sum, item) => sum + Math.round(item.amount / item.every_months), 0);
@@ -58,6 +60,7 @@ export function whatIsOwed(
     total: debts.reduce((sum, { amount }) => sum + amount, 0),
     each,
     everyMonth: each.bills + each.emis + each.cardEmis,
-    beforePayday: budget.allowance.bills + budget.allowance.card_dues,
+    beforePayday:
+      budget.allowance.bills + budget.allowance.card_dues + budget.allowance.people_dues,
   };
 }

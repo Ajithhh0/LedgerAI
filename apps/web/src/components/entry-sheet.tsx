@@ -1,7 +1,7 @@
 "use client";
 
-import type { Transaction, TransactionInput } from "@budget/api-client";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ScannedBill, Transaction, TransactionInput } from "@budget/api-client";
+import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import {
@@ -12,22 +12,23 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { toast } from "sonner";
 import { CheckRow, Choice } from "@/components/choice";
 import { accountIcons, categoryIcon } from "@/components/icons";
+import { SettleForm } from "@/components/settle-form";
 import { Sheet } from "@/components/sheet";
-import { useQueued, useSync } from "@/components/sync";
+import { SplitForm } from "@/components/split-form";
+import { useQueued } from "@/components/sync";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { api, unwrap } from "@/lib/api";
+import { LAST_ACCOUNT, useSaveEntry } from "@/hooks/use-save-entry";
 import { shortDate, todayIn } from "@/lib/dates";
 import { currencySymbol, formatMoney, moneyToInput, parseMoney } from "@/lib/money";
-import { accountsQuery, budgetQuery, categoriesQuery, meQuery, refreshLedger } from "@/lib/queries";
-import { changeQueued, enqueue } from "@/lib/queue";
+import { accountsQuery, budgetQuery, categoriesQuery, meQuery, peopleQuery } from "@/lib/queries";
+import { isShared, ownPart, settledPerson } from "@/lib/split";
 import { cn } from "@/lib/utils";
 
-type EntryFields = Pick<
+export type EntryFields = Pick<
   Transaction | TransactionInput,
   | "amount"
   | "occurred_on"
@@ -37,6 +38,7 @@ type EntryFields = Pick<
   | "to_account_id"
   | "commitment_id"
   | "due_on"
+  | "shares"
 > & { kind: TransactionInput["kind"] };
 
 /** An existing entry to edit. */
@@ -50,6 +52,10 @@ interface SheetRequest {
   target?: EntryTarget;
   /** Starting values for a new entry. */
   preset?: Partial<EntryFields>;
+  /** Shared with others or paid by them. Existing entries that are open this way by themselves. */
+  split?: { bill?: ScannedBill };
+  /** Money between the user and this person. */
+  settle?: { personId: string };
 }
 
 const EntrySheetContext = createContext<(request: SheetRequest) => void>(() => {});
@@ -72,7 +78,8 @@ export function AddEntryButton() {
 
 export function EntrySheetProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const [{ target, preset }, setRequest] = useState<SheetRequest>({});
+  const [{ target, preset, split, settle }, setRequest] = useState<SheetRequest>({});
+  const { data: people = [] } = useQuery(peopleQuery);
   // A new key per opening gives each entry a fresh form.
   const [opening, setOpening] = useState(0);
   const show = useCallback((request: SheetRequest) => {
@@ -81,12 +88,34 @@ export function EntrySheetProvider({ children }: { children: ReactNode }) {
     setOpen(true);
   }, []);
   const close = () => setOpen(false);
+  const personId = settle?.personId ?? (target && settledPerson(target.entry, people));
+  const isSplit = !!split || (target && isShared(target.entry, people));
 
   return (
     <EntrySheetContext value={show}>
       {children}
-      <Sheet open={open} onClose={close} title={target ? "Edit entry" : "Add entry"}>
-        <EntryForm key={opening} target={target} preset={preset} onDone={close} />
+      <Sheet
+        open={open}
+        onClose={close}
+        title={
+          personId
+            ? target
+              ? "Edit payment"
+              : "Settle up"
+            : isSplit
+              ? "Split a bill"
+              : target
+                ? "Edit entry"
+                : "Add entry"
+        }
+      >
+        {personId ? (
+          <SettleForm key={opening} target={target} personId={personId} onDone={close} />
+        ) : isSplit ? (
+          <SplitForm key={opening} target={target} bill={split?.bill} onDone={close} />
+        ) : (
+          <EntryForm key={opening} target={target} preset={preset} onDone={close} />
+        )}
       </Sheet>
     </EntrySheetContext>
   );
@@ -98,27 +127,8 @@ const KINDS = [
   { value: "transfer", label: "Moved" },
 ] as const;
 
-const LAST_ACCOUNT = "last-account";
-
-/** Applies a change to an entry wherever it currently is: still on this device, or saved. */
-async function applyChange(
-  target: EntryTarget,
-  change: { type: "replace"; entry: TransactionInput } | { type: "delete" },
-) {
-  if (target.queuedId && (await changeQueued(target.queuedId, change))) return;
-  const params = { path: { transaction_id: target.entry.id } };
-  if (change.type === "replace") {
-    const body = change.entry;
-    await unwrap(api.POST("/api/v1/transactions/{transaction_id}/replace", { params, body }));
-  } else {
-    const body = { id: crypto.randomUUID() };
-    await unwrap(api.POST("/api/v1/transactions/{transaction_id}/reverse", { params, body }));
-  }
-}
-
 function EntryForm({ target, preset, onDone }: SheetRequest & { onDone: () => void }) {
-  const client = useQueryClient();
-  const sync = useSync();
+  const showEntry = useEntrySheet();
   const { data: user } = useQuery(meQuery);
   const { data: accounts = [] } = useQuery(accountsQuery);
   const { data: categories = [] } = useQuery(categoriesQuery);
@@ -174,28 +184,7 @@ function EntryForm({ target, preset, onDone }: SheetRequest & { onDone: () => vo
       ? settles
       : undefined;
 
-  const save = useMutation({
-    networkMode: "always", // saving works offline
-    mutationFn: async (entry: TransactionInput) => {
-      if (target) await applyChange(target, { type: "replace", entry });
-      else if (user) await enqueue(user.id, entry);
-    },
-    onSuccess: (_, entry) => {
-      localStorage.setItem(LAST_ACCOUNT, entry.account_id);
-      toast.success(`${target ? "Updated" : "Added"} ${formatMoney(entry.amount, currency)}`);
-      onDone();
-      void sync().then(() => target && refreshLedger(client));
-    },
-  });
-  const remove = useMutation({
-    networkMode: "always",
-    mutationFn: () => applyChange(target!, { type: "delete" }),
-    onSuccess: () => {
-      toast.success("Entry deleted");
-      onDone();
-      void sync().then(() => refreshLedger(client));
-    },
-  });
+  const { save, remove } = useSaveEntry(target, onDone);
 
   if (!accountId) {
     return (
@@ -237,6 +226,7 @@ function EntryForm({ target, preset, onDone }: SheetRequest & { onDone: () => vo
       to_account_id: kind === "transfer" ? toAccountId : null,
       commitment_id: settlement?.commitment_id ?? null,
       due_on: settlement?.due_on ?? null,
+      shares: [],
     });
   };
 
@@ -251,9 +241,9 @@ function EntryForm({ target, preset, onDone }: SheetRequest & { onDone: () => vo
       .filter((item) => !item.error && item.id !== target?.queuedId)
       .map((item) => (item.change?.type === "replace" ? item.change.entry : item.entry))
       .filter(inThisLimit)
-      .reduce((sum, entry) => sum + entry.amount, 0);
+      .reduce((sum, entry) => sum + ownPart(entry), 0);
     // The version being edited is already counted in what was spent.
-    const own = target && !target.queuedId && inThisLimit(target.entry) ? target.entry.amount : 0;
+    const own = target && !target.queuedId && inThisLimit(target.entry) ? ownPart(target.entry) : 0;
     limitLeft = limit.amount - limit.spent - waiting + own;
   }
   const overBy = limitLeft === undefined ? 0 : (amount ?? 0) - limitLeft;
@@ -389,6 +379,17 @@ function EntryForm({ target, preset, onDone }: SheetRequest & { onDone: () => vo
         <Button type="submit" size="lg" className="flex-1" disabled={busy}>
           {save.isPending ? "Saving…" : "Save"}
         </Button>
+        {target && target.entry.kind === "expense" && (
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            onClick={() => showEntry({ target, split: {} })}
+            disabled={busy}
+          >
+            Split
+          </Button>
+        )}
         {target && (
           <Button
             type="button"
