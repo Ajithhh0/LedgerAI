@@ -1,11 +1,12 @@
 """SBI Card credit card statements."""
 
 import re
-from datetime import date
+from datetime import date, datetime
 
 from budget_api.statements.parsers.base import (
     MONEY,
     UNREADABLE,
+    CardLoan,
     CardStatement,
     Line,
     LineKind,
@@ -21,6 +22,14 @@ SUMMARY = re.compile(rf"^{' '.join([f'({MONEY})'] * 5)}$")
 # Two limits, then a date: first the statement date, then the payment due date.
 DATED = re.compile(rf"^{MONEY} {MONEY} ({DAY} \d{{4}})$")
 DIGITS = re.compile(r"^[X\d]{4} [X\d]{4} [X\d]{4} X*(\d+)$")
+
+# Name(9 MONTHS)(Sep.'26), last month, principal before this installment, then the installment
+# and how it splits into principal and interest.
+LOAN = re.compile(
+    rf"^.+\((\d+) MONTHS\)\(([A-Z][a-z]{{2}})\w*\.?\s*'(\d\d)\) [A-Z][a-z]{{2}} \d\d"
+    rf" ({MONEY}) ({MONEY})\(({MONEY})\+{MONEY}\)$"
+)
+INSTALLMENT = re.compile(r"\b(\d\d)/(\d\d)\b")
 
 
 def recognises(text: str) -> bool:
@@ -57,7 +66,40 @@ def parse(text: str) -> CardStatement:
         minimum_due=max(0, minimum_due),
         closing=closing,
         lines=lines,
+        loans=_loans(rows, closing - total_due),
     )
+
+
+def _loans(rows: list[str], later: int) -> list[CardLoan]:
+    """The card's EMIs, or none at all if they don't add up to what later bills will ask for."""
+    # Which installment each is on is printed among the transactions, by amount and length.
+    billed: dict[tuple[int, int], list[int]] = {}
+    for row in rows:
+        if (
+            (entry := ENTRY.match(row))
+            and entry[4] == "M"
+            and (nth := INSTALLMENT.search(entry[2]))
+        ):
+            billed.setdefault((to_minor(entry[3]), int(nth[2])), []).append(int(nth[1]))
+    loans = []
+    for row in rows:
+        if not (found := LOAN.match(row)):
+            continue
+        months, month, year, before, monthly, principal = found.groups()
+        numbers = billed.get((to_minor(monthly), int(months)))
+        if not numbers:
+            return []
+        loans.append(
+            CardLoan(
+                booked_on=datetime.strptime(f"{month} {year}", "%b %y").date(),
+                months=int(months),
+                paid=numbers.pop(0),
+                monthly=to_minor(monthly),
+                outstanding=to_minor(before) - to_minor(principal),
+            )
+        )
+    # Both of the bank's totals are rounded to whole rupees.
+    return loans if abs(sum(loan.outstanding for loan in loans) - later) <= 100 else []
 
 
 def _amount_after(rows: list[str], label: str) -> int:

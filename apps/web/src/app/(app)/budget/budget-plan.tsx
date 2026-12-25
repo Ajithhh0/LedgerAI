@@ -19,7 +19,8 @@ import { useSheet } from "@/hooks/use-sheet";
 import { api, unwrap } from "@/lib/api";
 import { monthAndYear, shortDate } from "@/lib/dates";
 import { moneyToInput, parseMoney } from "@/lib/money";
-import { accountsQuery, budgetQuery, commitmentsQuery } from "@/lib/queries";
+import { accountsQuery, budgetQuery, cardLoansQuery, commitmentsQuery } from "@/lib/queries";
+import { CardLoans } from "./card-loans";
 import { CommitmentForm } from "./commitment-form";
 import { LimitForm } from "./limit-form";
 
@@ -167,6 +168,7 @@ export function BudgetPlan() {
   const { data: accounts } = useQuery(accountsQuery);
   const { data: budget, error } = useQuery(budgetQuery);
   const { data: commitments = [] } = useQuery(commitmentsQuery);
+  const { data: cardLoans = [] } = useQuery(cardLoansQuery);
   const dues = useDues();
   const cardBills = useCardBills();
   const plan = useSheet<{ kind: CommitmentKind; commitment?: Commitment }>();
@@ -266,9 +268,14 @@ export function BudgetPlan() {
       <Section
         title="EMIs and loans"
         add={{ label: "Add an EMI", onClick: () => plan.show({ kind: "emi" }) }}
-        hint={emis.length ? undefined : "See when each one ends and how much of it is interest."}
+        hint={
+          emis.length || cardLoans.length
+            ? undefined
+            : "See when each one ends and how much of it is interest."
+        }
       >
         {list(emis)}
+        <CardLoans />
       </Section>
       {dues.length + cardBills.length > 0 && (
         <Section title="Coming up">

@@ -142,7 +142,10 @@ export function Review({
           },
         }),
       ),
-    { done: `Imported ${count(included.length)}`, onDone: () => router.push("/activity") },
+    {
+      done: included.length ? `Imported ${count(included.length)}` : "Statement saved",
+      onDone: () => router.push(included.length ? "/activity" : "/budget"),
+    },
   );
   const isLinked = (line: StatementLine) =>
     line.settles && !unlinked.has(line.index) && placeOf(line).startsWith("category:");
@@ -278,6 +281,9 @@ export function Review({
           {!!preview.bill?.later &&
             ` Another ${money(preview.bill.later)} is EMIs for later bills.`}
         </p>
+        {!!preview.bill?.later && !preview.bill.loans && (
+          <p className="mt-1">The EMIs couldn&apos;t be listed one by one, only their total.</p>
+        )}
         <p className="mt-1 text-muted-foreground">
           Every line was read, and they add up to the bank&apos;s totals.
         </p>
@@ -310,7 +316,12 @@ export function Review({
         </div>
       </section>
 
-      {open.length === 0 && <p>You&apos;ve already imported everything in this statement.</p>}
+      {open.length === 0 && (
+        <p>
+          You&apos;ve already imported everything in this statement.
+          {isCard && " You can still update the card's bill and EMIs from it."}
+        </p>
+      )}
       {section(
         "What were these for?",
         "Nothing in the name says. Your answers are remembered for the next statement.",
@@ -329,13 +340,15 @@ export function Review({
 
       {/* Not sticky: on phones the tab bar would cover it. */}
       <FormActions error={problem ?? save.error?.message} className="static">
-        {open.length > 0 && (
+        {(open.length > 0 || isCard) && (
           <Button type="submit" size="lg" className="flex-1" disabled={save.isPending}>
             {save.isPending
               ? "Importing…"
               : included.length
                 ? `Import ${count(included.length)}`
-                : "Save without entries"}
+                : isCard
+                  ? "Update bill and EMIs"
+                  : "Save without entries"}
           </Button>
         )}
         <Button

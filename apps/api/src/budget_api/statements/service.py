@@ -18,12 +18,15 @@ from budget_api.ledger.queries import is_live
 from budget_api.ledger.schemas import AccountIn, MoneyKind, TransactionIn
 from budget_api.planning import commitments
 from budget_api.planning.models import Commitment, CommitmentKind
+from budget_api.planning.schedule import add_months
 from budget_api.statements.categorise import guess
-from budget_api.statements.models import CardBill
+from budget_api.statements.models import CardBill, CardLoan
 from budget_api.statements.parsers.base import CardStatement, Line, LineKind, Statement
 from budget_api.statements.reader import read_statement
 from budget_api.statements.schemas import (
     BillOut,
+    CardLoanOut,
+    CardLoanUpdate,
     ImportIn,
     ImportOut,
     LineIn,
@@ -173,6 +176,7 @@ def preview(db: Session, user: User, data: PreviewIn) -> PreviewOut:
             due_on=statement.due_on,
             total_due=statement.total_due,
             later=statement.closing - statement.total_due,
+            loans=len(statement.loans),
         )
     return PreviewOut(
         account_kind="card" if bill else "bank",
@@ -314,6 +318,7 @@ def import_statement(db: Session, user: User, data: ImportIn) -> ImportOut:
     added = ledger.import_entries(db, user, entries)
     if isinstance(statement, CardStatement):
         _save_bill(db, user, account.id, statement)
+        _save_loans(db, user, account.id, statement)
     else:
         ledger.match_balance(db, user, account.id, statement.closing, statement.statement_on)
     return ImportOut(added=added)
@@ -332,6 +337,85 @@ def _save_bill(db: Session, user: User, account_id: UUID, statement: CardStateme
         .on_conflict_do_update(
             index_elements=[CardBill.account_id, CardBill.statement_on], set_=bill
         )
+    )
+
+
+def _save_loans(db: Session, user: User, account_id: UUID, statement: CardStatement) -> None:
+    seen: Counter[tuple[date, int]] = Counter()
+    for loan in statement.loans:
+        alike = (loan.booked_on, loan.months)
+        now = {
+            "paid": loan.paid,
+            "monthly": loan.monthly,
+            "outstanding": loan.outstanding,
+            "statement_on": statement.statement_on,
+        }
+        db.execute(
+            insert(CardLoan)
+            .values(
+                user_id=user.id,
+                account_id=account_id,
+                booked_on=loan.booked_on,
+                months=loan.months,
+                position=seen[alike],
+                **now,
+            )
+            .on_conflict_do_update(
+                index_elements=[
+                    CardLoan.account_id,
+                    CardLoan.booked_on,
+                    CardLoan.months,
+                    CardLoan.position,
+                ],
+                set_=now,
+                # An older statement imported later must not turn back the count.
+                where=CardLoan.statement_on <= statement.statement_on,
+            )
+        )
+        seen[alike] += 1
+
+
+def list_loans(db: Session, user: User) -> list[CardLoanOut]:
+    """EMIs still running on each card's latest statement."""
+    latest = (
+        select(func.max(CardBill.statement_on))
+        .where(CardBill.account_id == CardLoan.account_id)
+        .scalar_subquery()
+    )
+    loans = db.scalars(
+        select(CardLoan)
+        .join(Account, Account.id == CardLoan.account_id)
+        .where(
+            CardLoan.user_id == user.id,
+            Account.archived.is_(False),
+            CardLoan.statement_on == latest,
+            CardLoan.paid < CardLoan.months,
+        )
+        .order_by(CardLoan.account_id, CardLoan.booked_on, CardLoan.months, CardLoan.position)
+    )
+    return [_loan_out(loan) for loan in loans]
+
+
+def rename_loan(db: Session, user: User, loan_id: UUID, data: CardLoanUpdate) -> CardLoanOut:
+    loan = db.scalar(select(CardLoan).where(CardLoan.user_id == user.id, CardLoan.id == loan_id))
+    if loan is None:
+        raise AppError(404, "not_found", "That EMI no longer exists.")
+    loan.name = data.name
+    return _loan_out(loan)
+
+
+def _loan_out(loan: CardLoan) -> CardLoanOut:
+    left = loan.months - loan.paid
+    return CardLoanOut(
+        id=loan.id,
+        account_id=loan.account_id,
+        name=loan.name,
+        booked_on=loan.booked_on,
+        months=loan.months,
+        left=left,
+        monthly=loan.monthly,
+        outstanding=loan.outstanding,
+        last_bill_on=add_months(loan.statement_on, left),
     )
 
 

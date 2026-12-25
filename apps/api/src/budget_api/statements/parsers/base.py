@@ -34,6 +34,17 @@ class Line:
 
 
 @dataclass(frozen=True)
+class CardLoan:
+    """A purchase being paid off in installments, which the card's bills collect."""
+
+    booked_on: date  # the first of the month it started in
+    months: int
+    paid: int  # installments billed so far, this statement's included
+    monthly: int
+    outstanding: int  # principal left after this statement's installment
+
+
+@dataclass(frozen=True)
 class CardStatement:
     issuer: str
     digits: str  # the last digits the bank prints
@@ -44,6 +55,7 @@ class CardStatement:
     # Everything owed, including EMI installments that later bills will ask for.
     closing: int
     lines: list[Line]
+    loans: list[CardLoan]
 
 
 @dataclass(frozen=True)

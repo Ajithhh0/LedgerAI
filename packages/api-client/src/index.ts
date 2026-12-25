@@ -15,6 +15,7 @@ export type Limit = Schemas["LimitOut"];
 export type Commitment = Schemas["CommitmentOut"];
 export type CommitmentKind = Schemas["CommitmentKind"];
 export type CommitmentDetails = Schemas["CommitmentDetails"];
+export type CardLoan = Schemas["CardLoanOut"];
 export type CardBill = Schemas["CardBillOut"];
 export type StatementPreview = Schemas["PreviewOut"];
 export type StatementLine = Schemas["LineOut"];

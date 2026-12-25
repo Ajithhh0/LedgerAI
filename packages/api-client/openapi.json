@@ -244,6 +244,11 @@
             "title": "Later",
             "type": "integer"
           },
+          "loans": {
+            "description": "How many EMIs could be read",
+            "title": "Loans",
+            "type": "integer"
+          },
           "total_due": {
             "title": "Total Due",
             "type": "integer"
@@ -252,7 +257,8 @@
         "required": [
           "due_on",
           "total_due",
-          "later"
+          "later",
+          "loans"
         ],
         "title": "BillOut",
         "type": "object"
@@ -344,6 +350,88 @@
           "overdue"
         ],
         "title": "CardBillOut",
+        "type": "object"
+      },
+      "CardLoanOut": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "booked_on": {
+            "format": "date",
+            "title": "Booked On",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_bill_on": {
+            "format": "date",
+            "title": "Last Bill On",
+            "type": "string"
+          },
+          "left": {
+            "description": "Installments still to be billed",
+            "title": "Left",
+            "type": "integer"
+          },
+          "monthly": {
+            "title": "Monthly",
+            "type": "integer"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user's own name for it",
+            "title": "Name"
+          },
+          "outstanding": {
+            "description": "Principal left, not counting future interest",
+            "title": "Outstanding",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "account_id",
+          "name",
+          "booked_on",
+          "months",
+          "left",
+          "monthly",
+          "outstanding",
+          "last_bill_on"
+        ],
+        "title": "CardLoanOut",
+        "type": "object"
+      },
+      "CardLoanUpdate": {
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CardLoanUpdate",
         "type": "object"
       },
       "CategoryOut": {
@@ -2732,6 +2820,125 @@
         "summary": "Save Budget Settings",
         "tags": [
           "planning"
+        ]
+      }
+    },
+    "/api/v1/card-loans": {
+      "get": {
+        "description": "EMIs on cards, read from statements. Each card's bill already includes them.",
+        "operationId": "list_card_loans",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CardLoanOut"
+                  },
+                  "title": "Response List Card Loans",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "List Card Loans",
+        "tags": [
+          "statements"
+        ]
+      }
+    },
+    "/api/v1/card-loans/{loan_id}": {
+      "put": {
+        "operationId": "rename_card_loan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "loan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Loan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardLoanUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardLoanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename Card Loan",
+        "tags": [
+          "statements"
         ]
       }
     },

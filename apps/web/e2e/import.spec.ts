@@ -31,6 +31,16 @@ test("a card statement is reviewed, imported once, and becomes a bill to pay", a
 
   await page.goto("/budget");
   await expect(page.getByText("₹9,000 of card EMIs comes in later bills")).toBeVisible();
+  await page.getByRole("button", { name: /10-month EMI from December 2026/ }).click();
+  await page.getByLabel("What was it for?").fill("Croma TV");
+  await page.getByRole("button", { name: "Save", exact: true }).last().click();
+  const loan = page.getByRole("button", { name: /Croma TV/ });
+  await expect(loan).toContainText("9 left, last bill September 2027");
+  await expect(loan).toContainText("₹1,100");
+  if (process.env.SHOTS) {
+    const project = test.info().project.name;
+    await page.screenshot({ path: `${process.env.SHOTS}/${project}-loans.png`, fullPage: true });
+  }
   await page.getByRole("button", { name: "Mark SBI Octane bill as paid" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("button", { name: "Mark SBI Octane bill as paid" })).toBeHidden();
@@ -39,6 +49,9 @@ test("a card statement is reviewed, imported once, and becomes a bill to pay", a
   await page.locator("input[type=file]").setInputFiles(SAMPLE);
   await page.getByRole("button", { name: "Read statement" }).click();
   await expect(page.getByText("You've already imported everything")).toBeVisible();
+  await page.getByRole("button", { name: "Update bill and EMIs" }).click();
+  await expect(page).toHaveURL("/budget");
+  await expect(page.getByRole("button", { name: /Croma TV/ })).toBeVisible();
 });
 
 test("a bank statement is answered shop by shop, and paybacks lower spending", async ({ page }) => {

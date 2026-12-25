@@ -26,6 +26,11 @@ export const commitmentsQuery = queryOptions({
   queryFn: () => unwrap(api.GET("/api/v1/commitments")),
 });
 
+export const cardLoansQuery = queryOptions({
+  queryKey: ["ledger", "card-loans"],
+  queryFn: () => unwrap(api.GET("/api/v1/card-loans")),
+});
+
 export const streakQuery = queryOptions({
   queryKey: ["ledger", "streak"],
   queryFn: () => unwrap(api.GET("/api/v1/streak")),

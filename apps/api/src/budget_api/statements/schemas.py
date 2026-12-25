@@ -49,6 +49,23 @@ class BillOut(BaseModel):
     due_on: date
     total_due: int
     later: int = Field(description="EMI installments that later bills will ask for")
+    loans: int = Field(description="How many EMIs could be read")
+
+
+class CardLoanOut(BaseModel):
+    id: UUID
+    account_id: UUID
+    name: str | None = Field(description="The user's own name for it")
+    booked_on: date
+    months: int
+    left: int = Field(description="Installments still to be billed")
+    monthly: int
+    outstanding: int = Field(description="Principal left, not counting future interest")
+    last_bill_on: date
+
+
+class CardLoanUpdate(BaseModel):
+    name: Name
 
 
 class PreviewOut(BaseModel):

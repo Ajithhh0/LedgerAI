@@ -66,9 +66,11 @@ def test_parses_every_line_and_leaves_out_installments() -> None:
 def test_a_missing_line_is_always_noticed(index: int) -> None:
     rows = ROWS[:index] + ROWS[index + 1 :]
     # These don't change what is owed: the heading, the installment and its conversion.
-    harmless = (" M", "MERCHANT EMI 10,000.00")
+    harmless = (" M", "MERCHANT EMI 10,000.00", "+100.00)")
     if ROWS[index].endswith(harmless) or ROWS[index].startswith("TRANSACTIONS"):
-        sbi_card.parse("\n".join(rows))
+        # Without both the EMI and its installment number, no EMIs are claimed.
+        loans = sbi_card.parse("\n".join(rows)).loans
+        assert len(loans) == (0 if ROWS[index].endswith((" M", "+100.00)")) else 1)
         return
     with pytest.raises(AppError, match="couldn't be read completely"):
         sbi_card.parse("\n".join(rows))
@@ -103,7 +105,7 @@ def test_locked_and_wrong_files(book: Book) -> None:
     assert code(pdf=locked, password="nope") == "wrong_password"
     assert code(pdf=b"not a pdf") == "not_a_pdf"
     assert code(pdf=sample_pdf(["Hello"])) == "unsupported"
-    assert code(pdf=sample_pdf(ROWS[:-1])) == "unreadable"
+    assert code(pdf=sample_pdf(ROWS[:-2])) == "unreadable"
     assert preview(book, pdf=locked, password="secret")["digits"] == "42"
 
 
@@ -174,6 +176,48 @@ def test_lines_after_the_balance_was_entered_change_it(book: Book) -> None:
     # +2,000 paid, +100 cashback, -168 charges, -800 spent on the 3rd. Earlier ones don't count.
     assert book.balance(card) == -1_000_00 + 2_000_00 + 100_00 - 168_00 - 800_00
     assert book.balance(bank) == 48_000_00
+
+
+def test_card_emis_keep_their_names_across_statements(book: Book) -> None:
+    card = book.account("card", -11_868_00)
+
+    def load(rows: list[str]) -> None:
+        body = upload(sample_pdf(rows), account_id=card, lines=[])
+        assert book.post("/statements/import", body).status_code == 200
+
+    load(ROWS)
+    (loan,) = book.get("/card-loans")
+    assert loan | {"id": None} == {
+        "id": None,
+        "account_id": card,
+        "name": None,
+        "booked_on": "2026-12-01",
+        "months": 10,
+        "left": 9,
+        "monthly": 1_100_00,
+        "outstanding": 9_000_00,
+        "last_bill_on": "2027-09-15",
+    }
+    path = f"/card-loans/{loan['id']}"
+    assert book.put(path, {"name": "Croma"}).json()["name"] == "Croma"
+    assert Book().put(path, {"name": "Mine now"}).status_code == 404
+
+    # The next statement: one more installment billed, so one less of principal owed.
+    following = "\n".join(ROWS)
+    for old, new in {
+        "15 Dec 2026": "20 Dec 2026",
+        "EMI 01/10": "EMI 02/10",
+        " 10000.00 1100": " 9000.00 1100",
+        "\n2,000.00 2,100.00": "\n1,000.00 2,100.00",
+        "168.00 11,868.00": "168.00 10,868.00",
+    }.items():
+        assert old in following
+        following = following.replace(old, new)
+    load(following.splitlines())
+    (later,) = book.get("/card-loans")
+    assert (later["name"], later["left"], later["outstanding"]) == ("Croma", 8, 8_000_00)
+    load(ROWS)  # the older one again changes nothing
+    assert book.get("/card-loans") == [later]
 
 
 def test_reads_a_bank_statement() -> None:
