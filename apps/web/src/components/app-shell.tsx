@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarCheck,
   ChartPie,
+  Landmark,
   PiggyBank,
   ReceiptText,
   Settings,
@@ -23,9 +24,11 @@ import { categoriesQuery, meQuery } from "@/lib/queries";
 import { switchSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
-const NAV: { href: string; label: string; icon: LucideIcon }[] = [
+const NAV: { href: string; label: string; icon: LucideIcon; wideOnly?: boolean }[] = [
   { href: "/", label: "Today", icon: CalendarCheck },
   { href: "/activity", label: "Activity", icon: ReceiptText },
+  // Five tabs is all a phone has room for. There, Today and Settings link to accounts.
+  { href: "/accounts", label: "Accounts", icon: Landmark, wideOnly: true },
   { href: "/budget", label: "Budget", icon: ChartPie },
   { href: "/savings", label: "Savings", icon: PiggyBank },
   { href: "/settings", label: "Settings", icon: Settings },
@@ -43,10 +46,10 @@ function Nav() {
         Budget Planner
       </p>
       <ul className="flex md:flex-col md:gap-1">
-        {NAV.map(({ href, label, icon: Icon }) => {
+        {NAV.map(({ href, label, icon: Icon, wideOnly }) => {
           const active = pathname === href;
           return (
-            <li key={href} className="flex-1">
+            <li key={href} className={cn("flex-1", wideOnly && "hidden md:block")}>
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}

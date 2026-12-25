@@ -9,6 +9,7 @@ dependencies = [
   "argon2-cffi>=25.1",
   "email-validator>=2.2",
   "fastapi>=0.168",
+  "pdfplumber>=0.11.11",
   "psycopg[binary]>=3.3",
   "pydantic-settings>=2.16",
   "sqlalchemy>=2.1",
@@ -18,6 +19,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "fpdf2>=2.9.0",
     "httpx>=0.28",
     "hypothesis>=6.178.0",
     "mypy>=2.5",

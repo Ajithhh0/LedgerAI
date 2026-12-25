@@ -22,7 +22,14 @@ from budget_api.planning.models import (
     PiggyMove,
 )
 from budget_api.planning.schedule import add_months
-from budget_api.planning.schemas import AllowanceOut, BudgetOut, DueOut, SettingsIn
+from budget_api.planning.schemas import (
+    AllowanceOut,
+    BudgetOut,
+    CardBillOut,
+    DueOut,
+    SettingsIn,
+)
+from budget_api.statements.service import latest_bills
 
 # When salary is late, plan for a careful week instead of guessing when it will arrive.
 LATE_WINDOW = timedelta(days=10)
@@ -131,14 +138,38 @@ def get_budget(db: Session, user: User) -> BudgetOut:
     )
 
     balances = db.execute(
-        select(Account.kind, func.sum(Posting.amount))
+        select(Account, func.sum(Posting.amount))
         .join(Posting, Posting.account_id == Account.id)
         .where(Account.user_id == user.id, Account.kind.in_(MONEY_KINDS))
         .group_by(Account.id)
     ).all()
-    held = sum(int(balance) for kind, balance in balances if kind != AccountKind.CARD)
+    held = sum(int(balance) for account, balance in balances if account.kind != AccountKind.CARD)
     # A card in credit isn't cash, so it doesn't offset what another card is owed.
-    owed = sum(max(0, -int(balance)) for kind, balance in balances if kind == AccountKind.CARD)
+    owed = later = 0
+    card_bills = []
+    bills_by_card = latest_bills(db, user)
+    for account, balance in balances:
+        if account.kind != AccountKind.CARD:
+            continue
+        debt = max(0, -int(balance))
+        if known := bills_by_card.get(account.id):
+            bill, paid = known
+            # Installments the bank hasn't asked for yet come out of later salaries.
+            installments = min(debt, bill.closing - bill.total_due)
+            debt -= installments
+            later += installments
+            if left := max(0, bill.total_due - paid):
+                card_bills.append(
+                    CardBillOut(
+                        account_id=account.id,
+                        name=account.name,
+                        left=left,
+                        minimum_left=max(0, bill.minimum_due - paid),
+                        due_on=bill.due_on,
+                        overdue=bill.due_on < today,
+                    )
+                )
+        owed += debt
 
     settings = get_settings(db, user)
     saved, planned, swept = _piggy_totals(db, user, cycle, today)
@@ -166,6 +197,7 @@ def get_budget(db: Session, user: User) -> BudgetOut:
             days=days,
             held=held,
             card_dues=owed,
+            card_later=later,
             bills=bills,
             piggy_saved=saved,
             piggy_planned=planned,
@@ -176,6 +208,7 @@ def get_budget(db: Session, user: User) -> BudgetOut:
             left_today=result.left_today,
         ),
         dues=dues,
+        card_bills=sorted(card_bills, key=lambda bill: bill.due_on),
         limits=limits.list_limits(db, user),
         round_up_to=settings.round_up_to,
     )

@@ -78,7 +78,8 @@ test.describe("server unreachable", () => {
     await page.getByLabel("Amount").fill("150");
     await page.getByRole("button", { name: "Save" }).click();
 
-    await context.unroute("**/api/v1/transactions");
+    // Let an attempt that is under way finish losing its answer first.
+    await context.unrouteAll({ behavior: "wait" });
     await wake(page);
     await expect(page.getByText("Waiting to sync", { exact: true })).toBeHidden();
     await expect(page.getByRole("button", { name: /Petrol/ })).toHaveCount(1);

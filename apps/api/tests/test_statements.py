@@ -1,0 +1,191 @@
+from base64 import b64encode
+from datetime import date
+from typing import Any
+
+import pytest
+from book import TODAY, Book, days, new_id
+from sample_statement import ROWS, sample_pdf
+from sqlalchemy import text
+
+from budget_api.core.db import get_engine
+from budget_api.core.errors import AppError
+from budget_api.statements.categorise import guess
+from budget_api.statements.parsers import sbi_card
+from budget_api.statements.parsers.base import LineKind
+
+
+@pytest.fixture
+def book() -> Book:
+    return Book()
+
+
+def upload(pdf: bytes | None = None, **extra: Any) -> dict[str, Any]:
+    return {"file": b64encode(pdf or sample_pdf()).decode()} | extra
+
+
+def preview(book: Book, **extra: Any) -> Any:
+    response = book.post("/statements/preview", upload(**extra))
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def choices(book: Book, seen: Any, bank: str) -> list[dict[str, Any]]:
+    """What the user would send after accepting every suggestion for the new lines."""
+    return [
+        {"index": line["index"], "from_account_id": bank}
+        if line["kind"] == "payment"
+        else {
+            "index": line["index"],
+            "category_id": line["category_id"] or book.categories["other_expense"],
+        }
+        for line in seen["lines"]
+        if line["status"] == "new"
+    ]
+
+
+def test_parses_every_line_and_leaves_out_installments() -> None:
+    statement = sbi_card.parse("\n".join(ROWS))
+    assert (statement.digits, statement.statement_on) == ("42", date(2026, 12, 15))
+    assert statement.due_on == date(2027, 1, 4)
+    assert (statement.total_due, statement.minimum_due) == (2_868_00, 1_250_00)
+    assert statement.closing == 11_868_00
+    lines = [(line.kind, line.amount, line.description) for line in statement.lines]
+    assert len(lines) == 10
+    assert lines[0] == (LineKind.PAYMENT, 2_000_00, "PAYMENT RECEIVED 000UP0000000001")
+    assert (LineKind.SPENT, 10_000_00, "CROMA") in lines
+    assert (LineKind.FEE, 18_00, "IGST on charges") in lines
+
+
+@pytest.mark.parametrize("index", range(13, len(ROWS)))
+def test_a_missing_line_is_always_noticed(index: int) -> None:
+    rows = ROWS[:index] + ROWS[index + 1 :]
+    # These don't change what is owed: the heading, the installment and its conversion.
+    harmless = (" M", "MERCHANT EMI 10,000.00")
+    if ROWS[index].endswith(harmless) or ROWS[index].startswith("TRANSACTIONS"):
+        sbi_card.parse("\n".join(rows))
+        return
+    with pytest.raises(AppError, match="couldn't be read completely"):
+        sbi_card.parse("\n".join(rows))
+
+
+def test_guesses() -> None:
+    names = {
+        "SWIGGY INSTAMART": "groceries",
+        "SWIGGY PVT LTD": "takeout",
+        "SAMPLE FUEL STATION": "fuel",
+        "STEAK HOUSE": None,  # "tea" only counts as a word of its own
+        "RAVI KUMAR": None,
+    }
+    assert {name: guess(name, LineKind.SPENT) for name in names} == names
+
+
+def test_locked_and_wrong_files(book: Book) -> None:
+    locked = sample_pdf(password="secret")
+
+    def code(**body: Any) -> str:
+        response = book.post("/statements/preview", upload(**body))
+        assert response.status_code == 422
+        return str(response.json().get("code"))
+
+    assert code(pdf=locked) == "password_needed"
+    assert code(pdf=locked, password="nope") == "wrong_password"
+    assert code(pdf=b"not a pdf") == "not_a_pdf"
+    assert code(pdf=sample_pdf(["Hello"])) == "unsupported"
+    assert code(pdf=sample_pdf(ROWS[:-1])) == "unreadable"
+    assert preview(book, pdf=locked, password="secret")["digits"] == "42"
+
+
+def test_a_new_card_starts_at_the_statement_balance(book: Book) -> None:
+    bank = book.account("bank", 50_000_00)
+    seen = preview(book)
+    assert seen["account_id"] is None
+    card = new_id()
+    body = upload(account_id=card, new_account_name="SBI Octane", lines=choices(book, seen, bank))
+    for added in (10, 0):  # sending it again adds nothing
+        assert book.post("/statements/import", body).json() == {"added": added}
+        # Both balances already included all of this.
+        assert book.balance(card) == -11_868_00
+        assert book.balance(bank) == 50_000_00
+
+    again = preview(book)
+    assert again["account_id"] == card
+    assert {line["status"] for line in again["lines"]} == {"imported"}
+
+    november = book.get("/summary?month=2026-11")
+    spent = {total["category_id"]: total["amount"] for total in november["by_category"]}
+    assert spent[book.categories["takeout"]] == 500_00  # both identical orders count
+    assert spent[book.categories["shopping"]] == 10_000_00
+
+
+def test_only_the_bill_is_held_back_not_later_installments(book: Book) -> None:
+    bank = book.account("bank", 50_000_00)
+    seen = preview(book)
+    card = new_id()
+    lines = choices(book, seen, bank)
+    body = upload(account_id=card, new_account_name="SBI", lines=lines)
+    assert book.post("/statements/import", body).status_code == 200
+    budget = book.get("/budget")
+    assert budget["allowance"]["card_dues"] == 2_868_00
+    assert budget["allowance"]["card_later"] == 9_000_00
+    assert budget["allowance"]["free"] == 50_000_00 - 2_868_00
+    (bill,) = budget["card_bills"]
+    assert (bill["left"], bill["minimum_left"], bill["due_on"]) == (
+        2_868_00,
+        1_250_00,
+        "2027-01-04",
+    )
+
+    # Paying moves money from one side to the other, so what is free doesn't change.
+    assert book.post("/transactions", book.transfer(bank, card, 2_868_00)).status_code == 200
+    after = book.get("/budget")
+    assert (after["card_bills"], after["allowance"]["card_dues"]) == ([], 0)
+    assert after["allowance"]["free"] == budget["allowance"]["free"]
+
+
+def test_entries_typed_by_hand_are_recognised(book: Book) -> None:
+    card = book.account("card", -500_00)
+    book.spend(card, 250_00, occurred_on="2026-11-21")
+    book.spend(card, 800_00, "gifts", occurred_on="2026-12-09")  # too far from 3 December
+    seen = preview(book, account_id=card)
+    status = [line["status"] for line in seen["lines"] if line["description"] == "SWIGGY PVT LTD"]
+    assert sorted(status) == ["entered", "new"]
+    assert sum(line["status"] == "entered" for line in seen["lines"]) == 1
+
+
+def test_lines_after_the_balance_was_entered_change_it(book: Book) -> None:
+    bank, card = book.account("bank", 50_000_00), book.account("card", -1_000_00)
+    with get_engine().begin() as connection:
+        connection.execute(text("UPDATE accounts SET created_at = '2026-12-01 12:00+00'"))
+    seen = preview(book, account_id=card)
+    body = upload(account_id=card, lines=choices(book, seen, bank))
+    assert book.post("/statements/import", body).json() == {"added": 10}
+    # +2,000 paid, +100 cashback, -168 charges, -800 spent on the 3rd. Earlier ones don't count.
+    assert book.balance(card) == -1_000_00 + 2_000_00 + 100_00 - 168_00 - 800_00
+    assert book.balance(bank) == 48_000_00
+
+
+def test_names_filed_before_are_remembered(book: Book) -> None:
+    card = book.account("card")
+    earlier = str(TODAY - days(400))
+    book.spend(card, 5_00, "health", note="RAVI KUMAR", occurred_on=earlier)
+    seen = preview(book, account_id=card)
+    line = next(line for line in seen["lines"] if line["description"] == "RAVI KUMAR")
+    assert line["category_id"] == book.categories["health"]
+
+
+def test_incomplete_choices_import_nothing(book: Book) -> None:
+    bank, card = book.account("bank"), book.account("card")
+    good = {"index": 9, "category_id": book.categories["gifts"]}
+    for bad in (
+        {"index": 0},
+        {"index": 0, "from_account_id": card},
+        {"index": 8},
+        {"index": 99, "category_id": book.categories["gifts"]},
+    ):
+        body = upload(account_id=card, lines=[good, bad])
+        assert book.post("/statements/import", body).status_code == 422
+    assert all(item["note"] != "RAVI KUMAR" for item in book.items())
+    # Someone else's card, and an account that isn't a card.
+    for account in (Book().account("card"), bank):
+        body = upload(account_id=account, lines=[good])
+        assert book.post("/statements/import", body).status_code == 404

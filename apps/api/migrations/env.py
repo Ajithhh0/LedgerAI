@@ -4,7 +4,8 @@ from alembic import context
 
 import budget_api.auth.models
 import budget_api.ledger.models
-import budget_api.planning.models  # noqa: F401  (these register the tables)
+import budget_api.planning.models
+import budget_api.statements.models  # noqa: F401  (these register the tables)
 from budget_api.core.db import Base, get_engine
 
 if context.config.config_file_name:

@@ -3,6 +3,7 @@
 from collections.abc import Iterable
 from datetime import date, timedelta
 from uuid import UUID, uuid5
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.exc import IntegrityError
@@ -155,6 +156,56 @@ def record(db: Session, user: User, data: TransactionIn) -> TransactionOut:
         due_on=data.due_on,
     )
     return _present(db, user, [tx])[0]
+
+
+def import_entries(db: Session, user: User, entries: list[TransactionIn]) -> int:
+    """Record entries from a statement, skipping any recorded before. Returns how many were new.
+
+    An account's balance was right on the day it was entered or last corrected, so it already
+    includes everything before then. Those entries still count as spending, but one visible
+    correction keeps them from changing the balance a second time.
+    """
+    touched = {i for entry in entries for i in (entry.account_id, entry.to_account_id) if i}
+    # Always locked in the same order, so two imports can't block each other.
+    known_on = {i: _balance_known_on(db, user, i) for i in sorted(touched)}
+    counted: dict[UUID, list[tuple[TransactionIn, int]]] = {}
+    added = 0
+    for entry in entries:
+        if _find(db, user, entry.id) is not None:
+            continue
+        record(db, user, entry)
+        added += 1
+        for account_id, amount in _lines(db, user, entry):
+            if account_id in known_on and entry.occurred_on <= known_on[account_id]:
+                counted.setdefault(account_id, []).append((entry, amount))
+    for account_id, effects in counted.items():
+        if total := sum(amount for _, amount in effects):
+            _post(
+                db,
+                user,
+                id=uuid5(account_id, "|".join(sorted(str(entry.id) for entry, _ in effects))),
+                kind=TransactionKind.ADJUSTMENT,
+                occurred_on=min(entry.occurred_on for entry, _ in effects),
+                note="Imported, already in your balance",
+                lines=[(account_id, -total), (_balancing_account(db, user), total)],
+            )
+    return added
+
+
+def _balance_known_on(db: Session, user: User, account_id: UUID) -> date:
+    """The last day the user stated this account's balance: on adding or correcting it."""
+    account = _money_account(db, user, account_id)
+    corrected = db.scalar(
+        select(func.max(Transaction.occurred_on))
+        .join(Posting, Posting.transaction_id == Transaction.id)
+        .where(
+            Posting.account_id == account_id,
+            Transaction.kind == TransactionKind.ADJUSTMENT,
+            is_live(),
+        )
+    )
+    added = account.created_at.astimezone(ZoneInfo(user.timezone)).date()
+    return max(added, corrected or added)
 
 
 def _lock(db: Session, user: User, transaction_id: UUID) -> tuple[Transaction, UUID | None]:

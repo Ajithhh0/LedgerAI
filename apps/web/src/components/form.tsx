@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 export function Field({
   id,
@@ -55,9 +56,22 @@ export const NumberField = (props: ComponentProps<typeof TextField>) => (
 );
 
 /** Buttons that stay in view at the bottom of a sheet, with any error beside them. */
-export function FormActions({ error, children }: { error?: string; children: ReactNode }) {
+export function FormActions({
+  error,
+  className,
+  children,
+}: {
+  error?: string;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <div className="sticky bottom-0 -mx-4 flex flex-wrap gap-3 border-t bg-background px-4 py-3 md:-mx-6 md:px-6">
+    <div
+      className={cn(
+        "sticky bottom-0 -mx-4 flex flex-wrap gap-3 border-t bg-background px-4 py-3 md:-mx-6 md:px-6",
+        className,
+      )}
+    >
       {error && (
         <p role="alert" className="w-full text-destructive">
           {error}

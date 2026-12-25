@@ -6,7 +6,7 @@ import { ChevronRight, Plus, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { AllowanceCard } from "@/components/allowance";
-import { DueList, useDues } from "@/components/dues";
+import { CardBillList, DueList, useCardBills, useDues } from "@/components/dues";
 import { EmptyState } from "@/components/empty-state";
 import { NumberField } from "@/components/form";
 import { LimitMeter } from "@/components/limit-meter";
@@ -168,6 +168,7 @@ export function BudgetPlan() {
   const { data: budget, error } = useQuery(budgetQuery);
   const { data: commitments = [] } = useQuery(commitmentsQuery);
   const dues = useDues();
+  const cardBills = useCardBills();
   const plan = useSheet<{ kind: CommitmentKind; commitment?: Commitment }>();
   const limitSheet = useSheet<Limit>();
 
@@ -269,8 +270,9 @@ export function BudgetPlan() {
       >
         {list(emis)}
       </Section>
-      {dues.length > 0 && (
+      {dues.length + cardBills.length > 0 && (
         <Section title="Coming up">
+          <CardBillList bills={cardBills} />
           <DueList dues={dues} canSkip />
         </Section>
       )}

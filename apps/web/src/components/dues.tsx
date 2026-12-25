@@ -1,6 +1,6 @@
 "use client";
 
-import type { Due } from "@budget/api-client";
+import type { CardBill, Due } from "@budget/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { useEntrySheet } from "@/components/entry-sheet";
 import { useQueued } from "@/components/sync";
@@ -9,7 +9,7 @@ import { useLedgerMutation } from "@/hooks/use-ledger-mutation";
 import { useMoney } from "@/hooks/use-money";
 import { api, unwrap } from "@/lib/api";
 import { dayLabel, shortDate, todayIn } from "@/lib/dates";
-import { budgetQuery, meQuery } from "@/lib/queries";
+import { accountsQuery, budgetQuery, meQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 /** What is due up to a date, leaving out what was just marked paid on this device. */
@@ -23,6 +23,56 @@ export function useDues(until?: string): Due[] {
   );
   return (budget?.dues ?? []).filter(
     (due) => (!until || due.due_on <= until) && !paid.has(`${due.commitment_id} ${due.due_on}`),
+  );
+}
+
+/** Unpaid card bills, up to a date if given. */
+export function useCardBills(until?: string): CardBill[] {
+  const { data: budget } = useQuery(budgetQuery);
+  return (budget?.card_bills ?? []).filter((bill) => !until || bill.due_on <= until);
+}
+
+export function CardBillList({ bills }: { bills: CardBill[] }) {
+  const showEntry = useEntrySheet();
+  const { data: accounts } = useQuery(accountsQuery);
+  const { money } = useMoney();
+  const bank = accounts?.find(({ kind, archived }) => kind === "bank" && !archived);
+  return (
+    <ul className="divide-y">
+      {bills.map((bill) => (
+        <li key={bill.account_id} className="flex min-h-16 items-center gap-3 py-3">
+          <div className="flex-1">
+            <p className="font-medium">{bill.name} bill</p>
+            <p
+              className={cn(
+                "text-sm text-muted-foreground",
+                bill.overdue && "font-medium text-destructive",
+              )}
+            >
+              {bill.overdue ? "Overdue since" : "Pay in full by"} {shortDate(bill.due_on)}
+            </p>
+          </div>
+          <span className="font-medium tabular-nums">{money(bill.left)}</span>
+          <Button
+            variant="outline"
+            size="lg"
+            aria-label={`Mark ${bill.name} bill as paid`}
+            onClick={() =>
+              showEntry({
+                preset: {
+                  kind: "transfer",
+                  amount: bill.left,
+                  account_id: bank?.id,
+                  to_account_id: bill.account_id,
+                },
+              })
+            }
+          >
+            Paid
+          </Button>
+        </li>
+      ))}
+    </ul>
   );
 }
 

@@ -385,6 +385,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/statements/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Statement
+         * @description Add the chosen lines. Lines imported before are left as they are.
+         */
+        post: operations["import_statement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statements/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Statement
+         * @description Read a statement and suggest categories. Saves nothing.
+         */
+        post: operations["preview_statement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/streak": {
         parameters: {
             query?: never;
@@ -528,8 +568,16 @@ export interface components {
             bills: number;
             /** Buffer */
             buffer: number;
-            /** Card Dues */
+            /**
+             * Card Dues
+             * @description Owed on cards, less installments of later bills
+             */
             card_dues: number;
+            /**
+             * Card Later
+             * @description EMI installments on cards that later bills will ask for
+             */
+            card_later: number;
             /** Daily */
             daily: number;
             /** Days */
@@ -588,6 +636,11 @@ export interface components {
         /** BudgetOut */
         BudgetOut: {
             allowance: components["schemas"]["AllowanceOut"];
+            /**
+             * Card Bills
+             * @description Unpaid ones, soonest first
+             */
+            card_bills: components["schemas"]["CardBillOut"][];
             /** Dues */
             dues: components["schemas"]["DueOut"][];
             /** Limits */
@@ -599,6 +652,30 @@ export interface components {
              * Format: date
              */
             today: string;
+        };
+        /** CardBillOut */
+        CardBillOut: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /**
+             * Left
+             * @description Still to pay of the last statement's total
+             */
+            left: number;
+            /** Minimum Left */
+            minimum_left: number;
+            /** Name */
+            name: string;
+            /** Overdue */
+            overdue: boolean;
         };
         /** CategoryOut */
         CategoryOut: {
@@ -846,6 +923,38 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** ImportIn */
+        ImportIn: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /**
+             * File
+             * Format: base64
+             * @description The PDF, base64
+             */
+            file: string;
+            /** Lines */
+            lines: components["schemas"]["LineIn"][];
+            /**
+             * New Account Name
+             * @description Set to create the card, with account_id as its id
+             */
+            new_account_name?: string | null;
+            /**
+             * Password
+             * Format: password
+             * @default
+             */
+            password: string;
+        };
+        /** ImportOut */
+        ImportOut: {
+            /** Added */
+            added: number;
+        };
         /** LimitIn */
         LimitIn: {
             /**
@@ -887,6 +996,49 @@ export interface components {
             per_day: number;
             /** Spent */
             spent: number;
+        };
+        /** LineIn */
+        LineIn: {
+            /** Category Id */
+            category_id?: string | null;
+            /**
+             * From Account Id
+             * @description For payments of the bill
+             */
+            from_account_id?: string | null;
+            /** Index */
+            index: number;
+        };
+        /**
+         * LineKind
+         * @enum {string}
+         */
+        LineKind: "spent" | "fee" | "credit" | "payment";
+        /** LineOut */
+        LineOut: {
+            /** Amount */
+            amount: number;
+            /**
+             * Category Id
+             * @description A suggestion. None when the user must choose.
+             */
+            category_id: string | null;
+            /** Description */
+            description: string;
+            /** Index */
+            index: number;
+            kind: components["schemas"]["LineKind"];
+            /**
+             * Occurred On
+             * Format: date
+             */
+            occurred_on: string;
+            /**
+             * Status
+             * @description 'entered' means it looks like something already added by hand
+             * @enum {string}
+             */
+            status: "new" | "imported" | "entered";
         };
         /** LoanOut */
         LoanOut: {
@@ -1024,6 +1176,51 @@ export interface components {
             saved: number;
             /** Target */
             target: number | null;
+        };
+        /** PreviewIn */
+        PreviewIn: {
+            /**
+             * Account Id
+             * @description Compare with this card. Left out, the one used last time.
+             */
+            account_id?: string | null;
+            /**
+             * File
+             * Format: base64
+             * @description The PDF, base64
+             */
+            file: string;
+            /**
+             * Password
+             * Format: password
+             * @default
+             */
+            password: string;
+        };
+        /** PreviewOut */
+        PreviewOut: {
+            /** Account Id */
+            account_id: string | null;
+            /** Closing */
+            closing: number;
+            /** Digits */
+            digits: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Issuer */
+            issuer: string;
+            /** Lines */
+            lines: components["schemas"]["LineOut"][];
+            /**
+             * Statement On
+             * Format: date
+             */
+            statement_on: string;
+            /** Total Due */
+            total_due: number;
         };
         /**
          * ProfileUpdate
@@ -2401,6 +2598,117 @@ export interface operations {
             };
         };
     };
+    import_statement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_statement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_streak: {
         parameters: {
             query?: never;
@@ -2709,6 +3017,8 @@ export const commitmentKindValues: ReadonlyArray<FlattenedDeepRequired<component
 export const commitmentOutEvery_monthsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommitmentOut"]["every_months"]> = [1, 2, 3, 6, 12];
 export const currencyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Currency"]> = ["INR", "USD", "EUR", "GBP", "AED", "SAR", "QAR", "OMR", "KWD", "BHD", "SGD", "MYR", "AUD", "NZD", "CAD", "CHF", "JPY", "LKR", "NPR", "BDT"];
 export const limitOutLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LimitOut"]["level"]> = ["ok", "watch", "warning", "over"];
+export const lineKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LineKind"]> = ["spent", "fee", "credit", "payment"];
+export const lineOutStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LineOut"]["status"]> = ["new", "imported", "entered"];
 export const moneyKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MoneyKind"]> = ["bank", "cash", "card"];
 export const moveSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MoveSource"]> = ["manual", "leftover", "round_up"];
 export const streakDayStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["StreakDay"]["state"]> = ["clean", "ate_out", "unknown"];

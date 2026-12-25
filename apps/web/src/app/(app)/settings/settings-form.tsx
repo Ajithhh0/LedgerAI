@@ -3,6 +3,7 @@
 import { currencyValues, type User } from "@budget/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { InstallHint } from "@/components/install-hint";
@@ -127,6 +128,12 @@ export function SettingsForm() {
           <option value="light">Light</option>
           <option value="dark">Dark</option>
         </NativeSelect>
+      </div>
+      <div className="space-y-3">
+        <h2 className="font-medium">Bank accounts and cards</h2>
+        <Button variant="outline" size="lg" asChild>
+          <Link href="/accounts">Add or edit accounts</Link>
+        </Button>
       </div>
       <InstallHint />
       <div className="space-y-3 border-t pt-6">

@@ -5,7 +5,7 @@ import { ChevronRight, Wallet } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { AllowanceCard } from "@/components/allowance";
-import { DueList, useDues } from "@/components/dues";
+import { CardBillList, DueList, useCardBills, useDues } from "@/components/dues";
 import { EmptyState } from "@/components/empty-state";
 import { EntryRow, QueuedRows } from "@/components/entry-row";
 import { AddEntryButton } from "@/components/entry-sheet";
@@ -54,8 +54,10 @@ function LimitWarnings() {
 
 function DueSoon() {
   const { data: user } = useQuery(meQuery);
-  const dues = useDues(addDays(todayIn(user?.timezone ?? "Asia/Kolkata"), 7));
-  if (!dues.length) return null;
+  const until = addDays(todayIn(user?.timezone ?? "Asia/Kolkata"), 7);
+  const dues = useDues(until);
+  const cardBills = useCardBills(until);
+  if (!dues.length && !cardBills.length) return null;
   return (
     <section>
       <h2 className="flex items-center justify-between text-lg font-medium">
@@ -64,6 +66,7 @@ function DueSoon() {
           All
         </Link>
       </h2>
+      <CardBillList bills={cardBills} />
       <DueList dues={dues} />
     </section>
   );
@@ -79,23 +82,31 @@ function Balances() {
   const cards = total(true);
 
   return (
-    <Link
-      href="/accounts"
-      className="group flex min-h-16 items-center gap-3 rounded-2xl border bg-card px-5 py-4 transition-colors outline-none hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/50"
-    >
-      <span className="flex-1 tabular-nums">
-        <span className="font-medium">{money(total(false))}</span> in bank and cash
-        {cards < 0 && (
-          <>
-            , <span className="font-medium">{money(-cards)}</span> owed on cards
-          </>
-        )}
-      </span>
-      <ChevronRight
-        className="size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-        aria-label="Accounts"
-      />
-    </Link>
+    <section>
+      <h2 className="mb-1 flex items-center gap-4 text-lg font-medium">
+        Accounts
+        <Link href="/accounts" className={sectionLink}>
+          Add bank or card
+        </Link>
+      </h2>
+      <Link
+        href="/accounts"
+        className="group flex min-h-16 items-center gap-3 rounded-2xl border bg-card px-5 py-4 transition-colors outline-none hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <span className="flex-1 tabular-nums">
+          <span className="font-medium">{money(total(false))}</span> in bank and cash
+          {cards < 0 && (
+            <>
+              , <span className="font-medium">{money(-cards)}</span> owed on cards
+            </>
+          )}
+        </span>
+        <ChevronRight
+          className="size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+          aria-hidden
+        />
+      </Link>
+    </section>
   );
 }
 
@@ -184,8 +195,8 @@ export default function TodayPage() {
           <div className="space-y-4">
             <AllowanceCard />
             <CheckInPrompt />
-            <Balances />
           </div>
+          <Balances />
           <LimitWarnings />
           <DueSoon />
           <MonthSpending />

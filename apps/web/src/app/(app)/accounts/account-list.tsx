@@ -196,7 +196,7 @@ export function AccountList() {
     <div className="space-y-8">
       {active.length > 0 && <ul className={list}>{active.map(row)}</ul>}
       <Button size="lg" variant={active.length ? "outline" : "default"} onClick={() => show()}>
-        Add an account
+        Add bank, card or cash
       </Button>
       {closed.length > 0 && (
         <section>

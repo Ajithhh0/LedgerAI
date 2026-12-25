@@ -127,7 +127,8 @@ class AllowanceOut(BaseModel):
     payday_late: bool
     days: int
     held: int
-    card_dues: int
+    card_dues: int = Field(description="Owed on cards, less installments of later bills")
+    card_later: int = Field(description="EMI installments on cards that later bills will ask for")
     bills: int
     piggy_saved: int
     piggy_planned: int
@@ -138,10 +139,20 @@ class AllowanceOut(BaseModel):
     left_today: int = Field(description="Negative when today's share is overspent")
 
 
+class CardBillOut(BaseModel):
+    account_id: UUID
+    name: str
+    left: int = Field(description="Still to pay of the last statement's total")
+    minimum_left: int
+    due_on: date
+    overdue: bool
+
+
 class BudgetOut(BaseModel):
     today: date
     allowance: AllowanceOut
     dues: list[DueOut]
+    card_bills: list[CardBillOut] = Field(description="Unpaid ones, soonest first")
     limits: list[LimitOut]
     round_up_to: int
 

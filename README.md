@@ -1,7 +1,8 @@
 # Budget Planner
 
 A strict monthly budget planner you host yourself. Early development: accounts, budgets, bills,
-EMIs, streaks, piggy banks and offline use on your phone work; statement import is next.
+EMIs, streaks, piggy banks, offline use on your phone and SBI Card statement import work. More
+banks are next.
 
 ## Run it
 
@@ -48,6 +49,15 @@ time the app is open and can reach the computer. `tailscale serve reset` undoes 
 - **The streak** counts days you confirm you didn't eat out. Recorded takeout always breaks it;
   tea and snacks don't.
 - **Piggy banks** set money aside inside your own accounts. Nothing is moved at your bank.
+
+## Importing statements
+
+Upload the PDF under Activity. It is read in memory and never stored, and neither is its password.
+The import is refused unless every line adds up to the bank's own totals. Lines already imported or
+typed in by hand are recognised. EMI installments on a card are not counted as spending twice.
+
+To add a bank, write a parser in `apps/api/src/budget_api/statements/parsers` and list it in
+`reader.py`. Use made-up statements in tests. Keep real ones in `private/`, which git ignores.
 
 ## Layout
 

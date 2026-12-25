@@ -16,7 +16,7 @@ export async function register(page: Page) {
 
 export async function addAccount(page: Page, type: string, name: string, balance: string) {
   await page.goto("/accounts");
-  await page.getByRole("button", { name: "Add an account" }).click();
+  await page.getByRole("button", { name: "Add bank, card or cash" }).click();
   const sheet = page.getByRole("dialog");
   await sheet.getByText(type, { exact: true }).click();
   await sheet.getByLabel("Name").fill(name);

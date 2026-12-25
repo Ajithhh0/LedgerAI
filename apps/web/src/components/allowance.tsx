@@ -50,7 +50,7 @@ export function AllowanceCard() {
       : `until ${shortDate(allowance.until)}`;
   const parts: [string, number][] = [
     ["In bank and cash", allowance.held],
-    ["Owed on cards", -allowance.card_dues],
+    ["Due on cards", -allowance.card_dues],
     ["Bills and EMIs before then", -allowance.bills],
     ["In piggy banks", -allowance.piggy_saved],
     ["Still planned for piggy banks", -allowance.piggy_planned],
@@ -105,6 +105,12 @@ export function AllowanceCard() {
           </div>
         </dl>
       </details>
+      {allowance.card_later > 0 && (
+        <p className="mt-2">
+          {money(allowance.card_later)} of card EMIs comes in later bills, so it isn&apos;t held
+          back now.
+        </p>
+      )}
       {!allowance.payday_name && (
         <Link
           href="/budget"

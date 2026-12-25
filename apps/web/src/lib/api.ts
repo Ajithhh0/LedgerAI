@@ -5,10 +5,13 @@ export const api = createApiClient();
 export class ApiError extends Error {
   /** HTTP status, or 0 when the server could not be reached. */
   readonly status: number;
+  /** The server's short name for what went wrong, such as "password_needed". */
+  readonly code?: string;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 
   /** The server understood and said no, so trying again won't help. */
@@ -31,5 +34,9 @@ export async function unwrap<T>(
       : response.status === 422
         ? "Some details aren't valid. Check them and try again."
         : "The server isn't responding properly. Try again in a moment.";
-  throw new ApiError(response.status, message);
+  const code =
+    typeof error === "object" && error && "code" in error && typeof error.code === "string"
+      ? error.code
+      : undefined;
+  throw new ApiError(response.status, message, code);
 }

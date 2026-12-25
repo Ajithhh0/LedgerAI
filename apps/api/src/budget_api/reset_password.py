@@ -7,7 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 import budget_api.ledger.models
-import budget_api.planning.models  # noqa: F401  (registers every table)
+import budget_api.planning.models
+import budget_api.statements.models  # noqa: F401  (registers every table)
 from budget_api.auth import service
 from budget_api.auth.models import User
 from budget_api.auth.schemas import PASSWORD_MAX, PASSWORD_MIN

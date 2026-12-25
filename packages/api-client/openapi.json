@@ -110,7 +110,13 @@
             "type": "integer"
           },
           "card_dues": {
+            "description": "Owed on cards, less installments of later bills",
             "title": "Card Dues",
+            "type": "integer"
+          },
+          "card_later": {
+            "description": "EMI installments on cards that later bills will ask for",
+            "title": "Card Later",
             "type": "integer"
           },
           "daily": {
@@ -177,6 +183,7 @@
           "days",
           "held",
           "card_dues",
+          "card_later",
           "bills",
           "piggy_saved",
           "piggy_planned",
@@ -230,6 +237,14 @@
           "allowance": {
             "$ref": "#/components/schemas/AllowanceOut"
           },
+          "card_bills": {
+            "description": "Unpaid ones, soonest first",
+            "items": {
+              "$ref": "#/components/schemas/CardBillOut"
+            },
+            "title": "Card Bills",
+            "type": "array"
+          },
           "dues": {
             "items": {
               "$ref": "#/components/schemas/DueOut"
@@ -258,10 +273,52 @@
           "today",
           "allowance",
           "dues",
+          "card_bills",
           "limits",
           "round_up_to"
         ],
         "title": "BudgetOut",
+        "type": "object"
+      },
+      "CardBillOut": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "left": {
+            "description": "Still to pay of the last statement's total",
+            "title": "Left",
+            "type": "integer"
+          },
+          "minimum_left": {
+            "title": "Minimum Left",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account_id",
+          "name",
+          "left",
+          "minimum_left",
+          "due_on",
+          "overdue"
+        ],
+        "title": "CardBillOut",
         "type": "object"
       },
       "CategoryOut": {
@@ -826,6 +883,73 @@
         "title": "Health",
         "type": "object"
       },
+      "ImportIn": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "The PDF, base64",
+            "format": "base64",
+            "maxLength": 5242880,
+            "title": "File",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineIn"
+            },
+            "maxItems": 2000,
+            "title": "Lines",
+            "type": "array"
+          },
+          "new_account_name": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set to create the card, with account_id as its id",
+            "title": "New Account Name"
+          },
+          "password": {
+            "default": "",
+            "format": "password",
+            "maxLength": 100,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "file",
+          "account_id",
+          "lines"
+        ],
+        "title": "ImportIn",
+        "type": "object"
+      },
+      "ImportOut": {
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "added"
+        ],
+        "title": "ImportOut",
+        "type": "object"
+      },
       "LimitIn": {
         "properties": {
           "amount": {
@@ -913,6 +1037,113 @@
           "pending"
         ],
         "title": "LimitOut",
+        "type": "object"
+      },
+      "LineIn": {
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "from_account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For payments of the bill",
+            "title": "From Account Id"
+          },
+          "index": {
+            "minimum": 0.0,
+            "title": "Index",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "index"
+        ],
+        "title": "LineIn",
+        "type": "object"
+      },
+      "LineKind": {
+        "enum": [
+          "spent",
+          "fee",
+          "credit",
+          "payment"
+        ],
+        "title": "LineKind",
+        "type": "string"
+      },
+      "LineOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "integer"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A suggestion. None when the user must choose.",
+            "title": "Category Id"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LineKind"
+          },
+          "occurred_on": {
+            "format": "date",
+            "title": "Occurred On",
+            "type": "string"
+          },
+          "status": {
+            "description": "'entered' means it looks like something already added by hand",
+            "enum": [
+              "new",
+              "imported",
+              "entered"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "occurred_on",
+          "description",
+          "amount",
+          "kind",
+          "category_id",
+          "status"
+        ],
+        "title": "LineOut",
         "type": "object"
       },
       "LoanOut": {
@@ -1224,6 +1455,105 @@
           "saved"
         ],
         "title": "PiggyOut",
+        "type": "object"
+      },
+      "PreviewIn": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Compare with this card. Left out, the one used last time.",
+            "title": "Account Id"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "The PDF, base64",
+            "format": "base64",
+            "maxLength": 5242880,
+            "title": "File",
+            "type": "string"
+          },
+          "password": {
+            "default": "",
+            "format": "password",
+            "maxLength": 100,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "PreviewIn",
+        "type": "object"
+      },
+      "PreviewOut": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "closing": {
+            "title": "Closing",
+            "type": "integer"
+          },
+          "digits": {
+            "title": "Digits",
+            "type": "string"
+          },
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "issuer": {
+            "title": "Issuer",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "statement_on": {
+            "format": "date",
+            "title": "Statement On",
+            "type": "string"
+          },
+          "total_due": {
+            "title": "Total Due",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "issuer",
+          "digits",
+          "statement_on",
+          "due_on",
+          "total_due",
+          "closing",
+          "account_id",
+          "lines"
+        ],
+        "title": "PreviewOut",
         "type": "object"
       },
       "ProfileUpdate": {
@@ -3143,6 +3473,140 @@
         "summary": "Move Piggy Money",
         "tags": [
           "planning"
+        ]
+      }
+    },
+    "/api/v1/statements/import": {
+      "post": {
+        "description": "Add the chosen lines. Lines imported before are left as they are.",
+        "operationId": "import_statement",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Statement",
+        "tags": [
+          "statements"
+        ]
+      }
+    },
+    "/api/v1/statements/preview": {
+      "post": {
+        "description": "Read a statement and suggest categories. Saves nothing.",
+        "operationId": "preview_statement",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Statement",
+        "tags": [
+          "statements"
         ]
       }
     },
