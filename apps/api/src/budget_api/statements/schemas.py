@@ -17,8 +17,15 @@ class StatementFile(BaseModel):
 
 class PreviewIn(StatementFile):
     account_id: UUID | None = Field(
-        default=None, description="Compare with this card. Left out, the one used last time."
+        default=None, description="Compare with this account. Left out, the likeliest one."
     )
+    new_account: bool = Field(default=False, description="Compare with none of them")
+
+
+class SettlesOut(BaseModel):
+    commitment_id: UUID
+    due_on: date
+    name: str
 
 
 class LineOut(BaseModel):
@@ -27,35 +34,50 @@ class LineOut(BaseModel):
     description: str
     amount: int
     kind: LineKind
-    category_id: UUID | None = Field(description="A suggestion. None when the user must choose.")
+    money_in: bool
+    category_id: UUID | None = Field(description="A suggestion")
+    other_account_id: UUID | None = Field(
+        description="Suggested when it looks like money moved between the user's own accounts"
+    )
+    settles: SettlesOut | None = Field(description="A planned bill or income this looks like")
     status: Literal["new", "imported", "entered"] = Field(
         description="'entered' means it looks like something already added by hand"
     )
 
 
+class BillOut(BaseModel):
+    due_on: date
+    total_due: int
+    later: int = Field(description="EMI installments that later bills will ask for")
+
+
 class PreviewOut(BaseModel):
+    account_kind: Literal["bank", "card"]
     issuer: str
     digits: str
     statement_on: date
-    due_on: date
-    total_due: int
-    closing: int
+    closing: int = Field(description="The account's balance, so negative when owed")
+    bill: BillOut | None = Field(description="For cards")
     account_id: UUID | None
     lines: list[LineOut]
 
 
 class LineIn(BaseModel):
+    """One line to import, with either a category or another of the user's accounts."""
+
     index: Annotated[int, Field(ge=0)]
     category_id: UUID | None = None
-    from_account_id: UUID | None = Field(default=None, description="For payments of the bill")
+    other_account_id: UUID | None = None
+    commitment_id: UUID | None = None
+    due_on: date | None = None
 
 
 class ImportIn(StatementFile):
     account_id: UUID
     new_account_name: Name | None = Field(
-        default=None, description="Set to create the card, with account_id as its id"
+        default=None, description="Set to create the account, with account_id as its id"
     )
-    lines: Annotated[list[LineIn], Field(max_length=2000)]
+    lines: Annotated[list[LineIn], Field(max_length=5000)]
 
 
 class ImportOut(BaseModel):

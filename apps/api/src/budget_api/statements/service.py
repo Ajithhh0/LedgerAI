@@ -1,144 +1,255 @@
 """Reviewing a statement, then adding its lines to the ledger exactly once."""
 
-from collections import Counter
-from datetime import timedelta
+from collections import Counter, defaultdict
+from datetime import date, timedelta
+from statistics import median
+from typing import Literal
 from uuid import UUID, uuid5
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.orm import Session
 
 from budget_api.auth.models import User
 from budget_api.core.errors import AppError
 from budget_api.ledger import service as ledger
-from budget_api.ledger.models import Account, AccountKind, Posting, Transaction, TransactionKind
+from budget_api.ledger.models import MONEY_KINDS, Account, Posting, Transaction, TransactionKind
 from budget_api.ledger.queries import is_live
 from budget_api.ledger.schemas import AccountIn, MoneyKind, TransactionIn
+from budget_api.planning import commitments
+from budget_api.planning.models import Commitment, CommitmentKind
 from budget_api.statements.categorise import guess
 from budget_api.statements.models import CardBill
-from budget_api.statements.parsers.base import CardStatement, Line, LineKind
+from budget_api.statements.parsers.base import CardStatement, Line, LineKind, Statement
 from budget_api.statements.reader import read_statement
 from budget_api.statements.schemas import (
+    BillOut,
     ImportIn,
     ImportOut,
     LineIn,
     LineOut,
     PreviewIn,
     PreviewOut,
+    SettlesOut,
     StatementFile,
 )
 
-# A shop's own date and the bank's can differ by a few days.
+# A shop's own date and the bank's can differ by a few days, and bills are paid early or late.
 NEARBY = timedelta(days=3)
-MONEY_IN = (LineKind.CREDIT, LineKind.PAYMENT)
+DUE_NEARBY = timedelta(days=10)
+ENTERED_KINDS = (TransactionKind.EXPENSE, TransactionKind.INCOME, TransactionKind.TRANSFER)
 
 
-def _read(user: User, data: StatementFile) -> CardStatement:
+def _read(user: User, data: StatementFile) -> Statement:
     if user.currency != "INR":
         raise AppError(422, "wrong_currency", "This statement is in rupees, but your app isn't.")
     return read_statement(data.file, data.password.get_secret_value())
 
 
+def _kind(statement: Statement) -> MoneyKind:
+    return MoneyKind.CARD if isinstance(statement, CardStatement) else MoneyKind.BANK
+
+
+def _balance(statement: Statement) -> int:
+    """The account's balance on the statement, negative when owed."""
+    return -statement.closing if isinstance(statement, CardStatement) else statement.closing
+
+
+def _key(statement: Statement) -> str:
+    return f"{statement.issuer} {statement.digits}"
+
+
 def entry_ids(account_id: UUID, lines: list[Line]) -> list[UUID]:
     """Ids worked out from the lines themselves, so importing one again finds the first.
 
-    Two identical lines on a day are two purchases, told apart by their order.
+    Two identical lines on a day are two purchases, told apart by the bank's id for them or,
+    failing that, by their order.
     """
     seen: Counter[Line] = Counter()
     ids = []
     for line in lines:
         seen[line] += 1
-        parts = (line.occurred_on, line.kind, line.amount, seen[line], line.description)
+        parts = [line.occurred_on, line.kind, line.amount, seen[line], line.description]
+        if line.reference:
+            parts = [line.occurred_on, line.kind, line.amount, line.reference]
         ids.append(uuid5(account_id, "|".join(map(str, parts))))
     return ids
 
 
-def _card(db: Session, user: User, account_id: UUID) -> Account:
+def _account(db: Session, user: User, account_id: UUID, kind: MoneyKind) -> Account:
     account = db.scalar(
         select(Account).where(
-            Account.user_id == user.id, Account.id == account_id, Account.kind == AccountKind.CARD
+            Account.user_id == user.id, Account.id == account_id, Account.kind == kind.value
         )
     )
     if account is None:
-        raise AppError(404, "not_found", "That card no longer exists.")
+        raise AppError(404, "not_found", "That account no longer exists.")
     return account
+
+
+def _likely_account(db: Session, user: User, statement: Statement) -> UUID | None:
+    """The account this statement went to last time, or the only one named after its bank."""
+    accounts = list(
+        db.scalars(
+            select(Account).where(
+                Account.user_id == user.id, Account.kind == _kind(statement).value
+            )
+        )
+    )
+    used = [account.id for account in accounts if account.statement_key == _key(statement)]
+    bank = statement.issuer.split()[0].lower()
+    named = [
+        account.id
+        for account in accounts
+        if not account.archived
+        and account.statement_key is None
+        and bank in account.name.lower().split()
+    ]
+    return used[0] if used else named[0] if len(named) == 1 else None
 
 
 def preview(db: Session, user: User, data: PreviewIn) -> PreviewOut:
     statement = _read(user, data)
-    account_id = data.account_id or db.scalar(
-        select(CardBill.account_id)
-        .where(
-            CardBill.user_id == user.id,
-            CardBill.issuer == statement.issuer,
-            CardBill.digits == statement.digits,
-        )
-        .order_by(CardBill.statement_on.desc())
-        .limit(1)
-    )
+    lines = statement.lines
+    account_id = None
+    if not data.new_account:
+        account_id = data.account_id or _likely_account(db, user, statement)
     imported: set[int] = set()
     entered: set[int] = set()
     if account_id:
-        _card(db, user, account_id)
-        imported, entered = _already_there(db, user, account_id, statement.lines)
+        _account(db, user, account_id, _kind(statement))
+        imported, entered = _already_there(db, user, account_id, lines)
+    fresh = [index for index in range(len(lines)) if index not in imported | entered]
+    settles = _settles(db, user, lines, fresh)
 
     keys = {account.key: account.id for account in ledger.list_categories(db, user)}
-    learned = _learned(db, user, {line.description for line in statement.lines})
+    learned = _learned(db, user, account_id, {line.description for line in lines})
+    money = [item for item in ledger.list_accounts(db, user) if not item.archived]
+    cash = next((item.id for item in money if item.kind == MoneyKind.CASH), None)
+    bank = next((item.id for item in money if item.kind == MoneyKind.BANK), None)
+    amounts: dict[str, list[int]] = defaultdict(list)
+    for line in lines:
+        amounts[line.description].append(line.amount)
 
-    def suggest(line: Line) -> UUID | None:
-        side = "income" if line.kind in MONEY_IN else "expense"
-        known = learned.get((side, line.description))
-        return known or keys.get(guess(line.description, line.kind) or "")
+    def suggest(line: Line) -> tuple[UUID | None, UUID | None]:
+        """A category or another account, never both."""
+        if known := learned.get((line.money_in, line.description)):
+            return known
+        if line.kind == LineKind.PAYMENT:
+            return None, bank
+        if line.description == "ATM withdrawal":
+            return None, cash
+        typical = int(median(amounts[line.description]))
+        return keys.get(guess(line, typical) or ""), None
 
-    return PreviewOut(
-        issuer=statement.issuer,
-        digits=statement.digits,
-        statement_on=statement.statement_on,
-        due_on=statement.due_on,
-        total_due=statement.total_due,
-        closing=statement.closing,
-        account_id=account_id,
-        lines=[
+    result = []
+    for index, line in enumerate(lines):
+        category_id, other_account_id = suggest(line)
+        due = settles.get(index)
+        status: Literal["new", "imported", "entered"] = "new"
+        if index in imported:
+            status = "imported"
+        elif index in entered:
+            status = "entered"
+        result.append(
             LineOut(
                 index=index,
                 occurred_on=line.occurred_on,
                 description=line.description,
                 amount=line.amount,
                 kind=line.kind,
-                category_id=None if line.kind == LineKind.PAYMENT else suggest(line),
-                status="imported"
-                if index in imported
-                else "entered"
-                if index in entered
-                else "new",
+                money_in=line.money_in,
+                category_id=due[0].category_id if due else category_id,
+                other_account_id=None if due else other_account_id,
+                settles=SettlesOut(commitment_id=due[0].id, due_on=due[1], name=due[0].name)
+                if due
+                else None,
+                status=status,
             )
-            for index, line in enumerate(statement.lines)
-        ],
+        )
+    bill = None
+    if isinstance(statement, CardStatement):
+        bill = BillOut(
+            due_on=statement.due_on,
+            total_due=statement.total_due,
+            later=statement.closing - statement.total_due,
+        )
+    return PreviewOut(
+        account_kind="card" if bill else "bank",
+        issuer=statement.issuer,
+        digits=statement.digits,
+        statement_on=statement.statement_on,
+        closing=_balance(statement),
+        bill=bill,
+        account_id=account_id,
+        lines=result,
     )
 
 
-def _learned(db: Session, user: User, names: set[str]) -> dict[tuple[str, str], UUID]:
-    """What the user last filed each of these names under."""
+def _settles(
+    db: Session, user: User, lines: list[Line], fresh: list[int]
+) -> dict[int, tuple[Commitment, date]]:
+    """Planned bills and income these lines look like: the same amount, at about that time."""
+    if not fresh:
+        return {}
+    settled = commitments.settled_months(db, user)
+    until = max(lines[index].occurred_on for index in fresh) + DUE_NEARBY
+    open_dues = [
+        (item, due)
+        for item in commitments.active(db, user)
+        for due in commitments.unsettled(item, settled, until)
+    ]
+    found = {}
+    for index in fresh:
+        line = lines[index]
+        near = [
+            (item, due)
+            for item, due in open_dues
+            if item.amount == line.amount
+            and (item.kind == CommitmentKind.INCOME) == line.money_in
+            and abs(due - line.occurred_on) <= DUE_NEARBY
+        ]
+        if near:
+            found[index] = min(near, key=lambda match: abs(match[1] - line.occurred_on))
+            open_dues.remove(found[index])
+    return found
+
+
+def _learned(
+    db: Session, user: User, account_id: UUID | None, names: set[str]
+) -> dict[tuple[bool, str], tuple[UUID | None, UUID | None]]:
+    """Where the user last put each of these names: a category, or another account."""
     rows = db.execute(
-        select(Transaction.kind, Transaction.note, Account.id)
+        select(Transaction.note, Posting.amount, Account.id, Account.kind)
         .join(Posting, Posting.transaction_id == Transaction.id)
         .join(Account, Account.id == Posting.account_id)
         .where(
             Transaction.user_id == user.id,
             Transaction.note.in_(names),
-            Account.kind == Transaction.kind,  # the category's side: expense or income
+            Transaction.kind.in_(ENTERED_KINDS),
             Account.archived.is_(False),
+            or_(
+                Account.kind.not_in(MONEY_KINDS),
+                # For a transfer, the side that isn't this statement's account.
+                (Transaction.kind == TransactionKind.TRANSFER) & (Account.id != account_id),
+            ),
             is_live(),
         )
         .order_by(Transaction.created_at)
     )
-    return {(kind, note): category_id for kind, note, category_id in rows}
+    # Money going into the other side came out of the account, and the reverse.
+    return {
+        (amount < 0, note): (None, other_id) if kind in MONEY_KINDS else (other_id, None)
+        for note, amount, other_id, kind in rows
+    }
 
 
 def _already_there(
     db: Session, user: User, account_id: UUID, lines: list[Line]
 ) -> tuple[set[int], set[int]]:
     """Lines imported before (even if since edited or deleted), and lines typed in by hand."""
+    if not lines:
+        return set(), set()
     ids = entry_ids(account_id, lines)
     known = set(
         db.scalars(
@@ -146,8 +257,6 @@ def _already_there(
         )
     )
     imported = {index for index, entry_id in enumerate(ids) if entry_id in known}
-    if not lines:
-        return imported, set()
     days = [line.occurred_on for line in lines]
     candidates = [
         (day, int(amount))
@@ -157,9 +266,7 @@ def _already_there(
             .where(
                 Transaction.user_id == user.id,
                 Posting.account_id == account_id,
-                Transaction.kind.in_(
-                    [TransactionKind.EXPENSE, TransactionKind.INCOME, TransactionKind.TRANSFER]
-                ),
+                Transaction.kind.in_(ENTERED_KINDS),
                 Transaction.occurred_on.between(min(days) - NEARBY, max(days) + NEARBY),
                 Transaction.id.not_in(ids),
                 is_live(),
@@ -170,7 +277,7 @@ def _already_there(
     for index, line in enumerate(lines):
         if index in imported:
             continue
-        effect = line.amount if line.kind in MONEY_IN else -line.amount
+        effect = line.amount if line.money_in else -line.amount
         near = [
             entry
             for entry in candidates
@@ -186,15 +293,17 @@ def _already_there(
 def import_statement(db: Session, user: User, data: ImportIn) -> ImportOut:
     # Read again rather than trusting figures sent back by the browser.
     statement = _read(user, data)
+    kind = _kind(statement)
     if data.new_account_name:
-        card = AccountIn(
+        new = AccountIn(
             id=data.account_id,
-            kind=MoneyKind.CARD,
+            kind=kind,
             name=data.new_account_name,
-            balance=-statement.closing,
+            balance=_balance(statement),
         )
-        ledger.create_account(db, user, card)
-    account = _card(db, user, data.account_id)
+        ledger.create_account(db, user, new)
+    account = _account(db, user, data.account_id, kind)
+    account.statement_key = _key(statement)
     ids = entry_ids(account.id, statement.lines)
     if any(choice.index >= len(ids) for choice in data.lines):
         raise AppError(422, "bad_line", "That line isn't in this statement.")
@@ -203,9 +312,15 @@ def import_statement(db: Session, user: User, data: ImportIn) -> ImportOut:
         for choice in data.lines
     ]
     added = ledger.import_entries(db, user, entries)
+    if isinstance(statement, CardStatement):
+        _save_bill(db, user, account.id, statement)
+    else:
+        ledger.match_balance(db, user, account.id, statement.closing, statement.statement_on)
+    return ImportOut(added=added)
+
+
+def _save_bill(db: Session, user: User, account_id: UUID, statement: CardStatement) -> None:
     bill = {
-        "issuer": statement.issuer,
-        "digits": statement.digits,
         "due_on": statement.due_on,
         "total_due": statement.total_due,
         "minimum_due": statement.minimum_due,
@@ -213,39 +328,41 @@ def import_statement(db: Session, user: User, data: ImportIn) -> ImportOut:
     }
     db.execute(
         insert(CardBill)
-        .values(user_id=user.id, account_id=account.id, statement_on=statement.statement_on, **bill)
+        .values(user_id=user.id, account_id=account_id, statement_on=statement.statement_on, **bill)
         .on_conflict_do_update(
             index_elements=[CardBill.account_id, CardBill.statement_on], set_=bill
         )
     )
-    return ImportOut(added=added)
 
 
-def _entry(entry_id: UUID, card_id: UUID, line: Line, choice: LineIn) -> TransactionIn:
-    is_payment = line.kind == LineKind.PAYMENT
-    if (choice.from_account_id if is_payment else choice.category_id) is None:
+def _entry(entry_id: UUID, account_id: UUID, line: Line, choice: LineIn) -> TransactionIn:
+    other = choice.other_account_id
+    if (choice.category_id is None) == (other is None):
         raise AppError(422, "incomplete", f"Choose where {line.description} belongs.")
-    if choice.from_account_id == card_id:
-        raise AppError(422, "same_account", "A card can't pay its own bill.")
-    common = {
+    if other == account_id:
+        raise AppError(422, "same_account", "Money can't move from an account to itself.")
+    if (choice.commitment_id is None) != (choice.due_on is None) or (
+        other and choice.commitment_id
+    ):
+        raise AppError(422, "incomplete", f"Choose what {line.description} pays for.")
+    entry = {
         "id": entry_id,
         "amount": line.amount,
         "occurred_on": line.occurred_on,
         "note": line.description,
     }
-    if is_payment:
-        return TransactionIn.model_validate(
-            common
-            | {
-                "kind": "transfer",
-                "account_id": choice.from_account_id,
-                "to_account_id": card_id,
-            }
-        )
-    kind = "income" if line.kind == LineKind.CREDIT else "expense"
-    return TransactionIn.model_validate(
-        common | {"kind": kind, "account_id": card_id, "category_id": choice.category_id}
-    )
+    if other:
+        source, target = (other, account_id) if line.money_in else (account_id, other)
+        entry |= {"kind": "transfer", "account_id": source, "to_account_id": target}
+    else:
+        entry |= {
+            "kind": "income" if line.money_in else "expense",
+            "account_id": account_id,
+            "category_id": choice.category_id,
+            "commitment_id": choice.commitment_id,
+            "due_on": choice.due_on,
+        }
+    return TransactionIn.model_validate(entry)
 
 
 def latest_bills(db: Session, user: User) -> dict[UUID, tuple[CardBill, int]]:

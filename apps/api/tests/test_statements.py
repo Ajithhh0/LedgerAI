@@ -4,14 +4,14 @@ from typing import Any
 
 import pytest
 from book import TODAY, Book, days, new_id
-from sample_statement import ROWS, sample_pdf
+from sample_statement import BANK_ROWS, ROWS, sample_pdf
 from sqlalchemy import text
 
 from budget_api.core.db import get_engine
 from budget_api.core.errors import AppError
 from budget_api.statements.categorise import guess
-from budget_api.statements.parsers import sbi_card
-from budget_api.statements.parsers.base import LineKind
+from budget_api.statements.parsers import federal_bank, sbi_card
+from budget_api.statements.parsers.base import Line, LineKind
 
 
 @pytest.fixture
@@ -29,18 +29,24 @@ def preview(book: Book, **extra: Any) -> Any:
     return response.json()
 
 
-def choices(book: Book, seen: Any, bank: str) -> list[dict[str, Any]]:
+def choices(book: Book, seen: Any) -> list[dict[str, Any]]:
     """What the user would send after accepting every suggestion for the new lines."""
-    return [
-        {"index": line["index"], "from_account_id": bank}
-        if line["kind"] == "payment"
-        else {
-            "index": line["index"],
-            "category_id": line["category_id"] or book.categories["other_expense"],
-        }
-        for line in seen["lines"]
-        if line["status"] == "new"
-    ]
+    fallback = {True: "other_income", False: "other_expense"}
+    result = []
+    for line in seen["lines"]:
+        if line["status"] != "new":
+            continue
+        choice = {"index": line["index"]}
+        if line["other_account_id"]:
+            choice["other_account_id"] = line["other_account_id"]
+        else:
+            choice["category_id"] = (
+                line["category_id"] or book.categories[fallback[line["money_in"]]]
+            )
+        if due := line["settles"]:
+            choice |= {"commitment_id": due["commitment_id"], "due_on": due["due_on"]}
+        result.append(choice)
+    return result
 
 
 def test_parses_every_line_and_leaves_out_installments() -> None:
@@ -76,7 +82,13 @@ def test_guesses() -> None:
         "STEAK HOUSE": None,  # "tea" only counts as a word of its own
         "RAVI KUMAR": None,
     }
-    assert {name: guess(name, LineKind.SPENT) for name in names} == names
+    found = {name: guess(Line(TODAY, name, 1_00, LineKind.SPENT)) for name in names}
+    assert found == names
+
+    def eating(amount: int) -> str | None:
+        return guess(Line(TODAY, "q12345", amount, LineKind.SPENT, shop_type="5812"))
+
+    assert (eating(20_00), eating(180_00)) == ("tea_snacks", "takeout")
 
 
 def test_locked_and_wrong_files(book: Book) -> None:
@@ -100,7 +112,7 @@ def test_a_new_card_starts_at_the_statement_balance(book: Book) -> None:
     seen = preview(book)
     assert seen["account_id"] is None
     card = new_id()
-    body = upload(account_id=card, new_account_name="SBI Octane", lines=choices(book, seen, bank))
+    body = upload(account_id=card, new_account_name="SBI Octane", lines=choices(book, seen))
     for added in (10, 0):  # sending it again adds nothing
         assert book.post("/statements/import", body).json() == {"added": added}
         # Both balances already included all of this.
@@ -121,7 +133,7 @@ def test_only_the_bill_is_held_back_not_later_installments(book: Book) -> None:
     bank = book.account("bank", 50_000_00)
     seen = preview(book)
     card = new_id()
-    lines = choices(book, seen, bank)
+    lines = choices(book, seen)
     body = upload(account_id=card, new_account_name="SBI", lines=lines)
     assert book.post("/statements/import", body).status_code == 200
     budget = book.get("/budget")
@@ -157,11 +169,111 @@ def test_lines_after_the_balance_was_entered_change_it(book: Book) -> None:
     with get_engine().begin() as connection:
         connection.execute(text("UPDATE accounts SET created_at = '2026-12-01 12:00+00'"))
     seen = preview(book, account_id=card)
-    body = upload(account_id=card, lines=choices(book, seen, bank))
+    body = upload(account_id=card, lines=choices(book, seen))
     assert book.post("/statements/import", body).json() == {"added": 10}
     # +2,000 paid, +100 cashback, -168 charges, -800 spent on the 3rd. Earlier ones don't count.
     assert book.balance(card) == -1_000_00 + 2_000_00 + 100_00 - 168_00 - 800_00
     assert book.balance(bank) == 48_000_00
+
+
+def test_reads_a_bank_statement() -> None:
+    statement = federal_bank.parse("\n".join(BANK_ROWS))
+    assert (statement.digits, statement.closing) == ("1234", 24_738_50)
+    assert statement.statement_on == date(2026, 12, 6)
+    lines = [(line.kind, line.amount, line.description) for line in statement.lines]
+    assert lines == [
+        (LineKind.CREDIT, 40_000_00, "SAMPLE EMPLOYER"),
+        (LineKind.SPENT, 300_00, "samplesupermarket.1"),
+        (LineKind.SPENT, 30_00, "paytm.s1sample"),
+        (LineKind.SPENT, 30_00, "paytm.s1sample"),
+        # The failed payment on the 28th and its refund cancel out.
+        (LineKind.SPENT, 12_000_00, "samplelandlord"),
+        (LineKind.SPENT, 2_000_00, "ATM withdrawal"),
+        (LineKind.SPENT, 600_00, "upiswiggy"),
+        (LineKind.CREDIT, 200_00, "samplefriend"),
+        (LineKind.FEE, 1_50, "MOB ALERT"),
+        (LineKind.SPENT, 1_500_00, "SAMPLE BOOKS"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "index", [i for i, row in enumerate(BANK_ROWS) if row[2:3] == "-" or "Balance" in row[:16]]
+)
+def test_a_missing_or_altered_bank_line_is_always_noticed(index: int) -> None:
+    changed = BANK_ROWS[index].replace(".00 ", ".10 ", 1).replace(".50 ", ".60 ", 1)
+    for replacement in ([], [changed]):
+        rows = BANK_ROWS[:index] + replacement + BANK_ROWS[index + 1 :]
+        with pytest.raises(AppError, match="couldn't be read completely"):
+            federal_bank.parse("\n".join(rows))
+
+
+def test_importing_a_bank_statement(book: Book) -> None:
+    pdf = sample_pdf(BANK_ROWS)
+    bank, cash = book.account("bank", 20_000_00), book.account("cash", 500_00)
+    book.http.patch(f"/api/v1/accounts/{bank}", json={"name": "My Federal account"})
+    with get_engine().begin() as connection:
+        connection.execute(text("UPDATE accounts SET created_at = '2026-11-01 12:00+00'"))
+        connection.execute(text("SET session_replication_role = replica"))  # to move the past
+        connection.execute(text("UPDATE transactions SET occurred_on = '2026-11-01'"))
+    rent = book.commitment("bill", bank, 12_000_00, date(2026, 12, 5))
+
+    seen = preview(book, pdf=pdf)
+    assert (seen["account_kind"], seen["account_id"], seen["bill"]) == ("bank", bank, None)
+    by_name = {line["description"]: line for line in seen["lines"]}
+    assert by_name["samplelandlord"]["settles"] == {
+        "commitment_id": rent,
+        "due_on": "2026-12-05",
+        "name": "Bill",
+    }
+    assert by_name["ATM withdrawal"]["other_account_id"] == cash
+    assert by_name["paytm.s1sample"]["category_id"] == book.categories["tea_snacks"]
+    assert by_name["samplefriend"]["category_id"] is None
+
+    lines = choices(book, seen)
+    # A friend paying back their share lowers what the meal cost. It isn't income.
+    repaid = next(line for line in lines if line["index"] == by_name["samplefriend"]["index"])
+    repaid["category_id"] = book.categories["takeout"]
+    body = upload(pdf, account_id=bank, lines=lines)
+    for added in (10, 0):
+        assert book.post("/statements/import", body).json() == {"added": added}
+        # The bank has the last word: the balance now matches the statement.
+        assert book.balance(bank) == 24_738_50
+        assert book.balance(cash) == 2_500_00
+    december = book.get("/summary?month=2026-12")
+    spent = {total["category_id"]: total["amount"] for total in december["by_category"]}
+    assert spent[book.categories["takeout"]] == 400_00
+    assert december["income"] == 0
+    commitment = next(c for c in book.get("/commitments") if c["id"] == rent)
+    assert commitment["next_due_on"] == "2027-01-05"
+
+    # Next time, the friend and the shop are remembered.
+    again = {line["description"]: line for line in preview(book, pdf=pdf)["lines"]}
+    assert again["samplefriend"]["category_id"] == book.categories["takeout"]
+    assert again["ATM withdrawal"]["other_account_id"] == cash
+    assert {line["status"] for line in again.values()} == {"imported"}
+    assert preview(book, pdf=pdf, new_account=True)["account_id"] is None
+
+
+def test_a_balance_stated_after_the_statement_wins(book: Book) -> None:
+    pdf = sample_pdf(BANK_ROWS)
+    bank = book.account("bank", 7_000_00)  # stated today, after the statement's last day
+    seen = preview(book, pdf=pdf, account_id=bank)
+    body = upload(pdf, account_id=bank, lines=choices(book, seen))
+    assert book.post("/statements/import", body).status_code == 200
+    assert book.balance(bank) == 7_000_00
+
+
+def test_a_card_payment_seen_from_both_sides_counts_once(book: Book) -> None:
+    bank = book.account("bank", 50_000_00)
+    seen = preview(book)
+    card = new_id()
+    body = upload(account_id=card, new_account_name="SBI", lines=choices(book, seen))
+    assert book.post("/statements/import", body).status_code == 200
+    # The bank's own statement shows the same payment, here as the ATM line's amount and day.
+    seen = preview(book, pdf=sample_pdf(BANK_ROWS), account_id=bank)
+    assert [x["description"] for x in seen["lines"] if x["status"] == "entered"] == [
+        "ATM withdrawal"
+    ]
 
 
 def test_names_filed_before_are_remembered(book: Book) -> None:
@@ -178,7 +290,7 @@ def test_incomplete_choices_import_nothing(book: Book) -> None:
     good = {"index": 9, "category_id": book.categories["gifts"]}
     for bad in (
         {"index": 0},
-        {"index": 0, "from_account_id": card},
+        {"index": 0, "other_account_id": card},
         {"index": 8},
         {"index": 99, "category_id": book.categories["gifts"]},
     ):

@@ -7,17 +7,18 @@ import pdfplumber
 from pdfminer.pdfdocument import PDFPasswordIncorrect
 
 from budget_api.core.errors import AppError
-from budget_api.statements.parsers import sbi_card
-from budget_api.statements.parsers.base import CardStatement
+from budget_api.statements.parsers import federal_bank, sbi_card
+from budget_api.statements.parsers.base import Statement
 
 # Each knows its own statements by sight, and how to read them.
-PARSERS: tuple[tuple[Callable[[str], bool], Callable[[str], CardStatement]], ...] = (
+PARSERS: tuple[tuple[Callable[[str], bool], Callable[[str], Statement]], ...] = (
     (sbi_card.recognises, sbi_card.parse),
+    (federal_bank.recognises, federal_bank.parse),
 )
 MAX_PAGES = 40
 
 
-def read_statement(file: bytes, password: str) -> CardStatement:
+def read_statement(file: bytes, password: str) -> Statement:
     text = _text(file, password)
     for recognises, parse in PARSERS:
         if recognises(text):

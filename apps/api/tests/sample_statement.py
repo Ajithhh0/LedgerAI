@@ -1,4 +1,4 @@
-"""A made-up SBI Card statement. Run this file to rebuild the copy the browser tests upload."""
+"""Made-up statements. Run this file to rebuild the copies the browser tests upload."""
 
 from pathlib import Path
 
@@ -33,6 +33,41 @@ TRANSACTIONS FOR ASHA SAMPLE
 03 Dec 26 RAVI KUMAR IN 800.00 D""".splitlines()
 
 
+BANK_ROWS = """Name : ASHA SAMPLE Branch Name : Sampletown
+Address Last Updated On : 01/01/2026 Account Number : 00000100001234
+Statement of Account for the period 2026-11-25 to 2026-12-10
+Date Value Date Particulars Tran ID Cheque Details Withdrawals Deposits Balance
+Opening Balance 1000.00 Cr
+25-NOV-2026 25-NOV-2026 NFT/SAMPLE EMPLOYER FT S1000001 40000.00 41000.00 Cr
+/IN00000000000001/SOME BANK
+26-NOV-2026 26-NOV-2026 UPIOUT/600000000001 TFR S1000002 300.00 40700.00 Cr
+/samplesupermarket.1@okax/5411
+26-NOV-2026 26-NOV-2026 UPIOUT/600000000002/paytm. TFR S1000003 30.00 40670.00 Cr
+s1sample@pty/NO REM/5812
+27-NOV-2026 27-NOV-2026 UPIOUT/600000000003/paytm. TFR S1000004 30.00 40640.00 Cr
+s1sample@pty/NO REM/5812
+28-NOV-2026 28-NOV-2026 UPIOUT/600000000004 TFR S1000005 1.00 40639.00 Cr
+/somebroker@hdfcbank/UP/7413
+28-NOV-2026 28-NOV-2026 UPIOUT/600000000004 TFR S1000006 1.00 40640.00 Cr
+/UPI3SampleZuA/7413
+01-DEC-2026 01-DEC-2026 UPIOUT/600000000005 TFR S1000007 12000.00 28640.00 Cr
+/samplelandlord@oksbi/UPI/0000
+The Federal Bank Ltd. Corporate Office: Federal Towers
+Page 1 of 2
+02-DEC-2026 02-DEC-2026 TO ATM/600000000006/SAMPLE TFR S1000008 2000.00 26640.00 Cr
+ROAD BR \\SAMPLETOWN
+03-DEC-2026 03-DEC-2026 UPIOUT/600000000007 TFR S1000009 600.00 26040.00 Cr
+/upiswiggy@icici/NO REM/5812
+04-DEC-2026 04-DEC-2026 UPI IN/600000000008/samplefriend TFR S1000010 200.00 26240.00 Cr
+@okicici/UPI/0000
+05-DEC-2026 05-DEC-2026 CHRG/MOB ALERT/NOV26 TFR S1000011 1.50 26238.50 Cr
+06-DEC-2026 06-DEC-2026 POS/600009 TFR S1000012 1500.00 24738.50 Cr
+/SAMPLETOWN
+CIT\\SAMPLE BOOKS/17:41
+GRAND TOTAL 16462.50 40201.00
+The Federal Bank Ltd. Corporate Office: Federal Towers""".splitlines()
+
+
 def sample_pdf(rows: list[str] = ROWS, password: str = "") -> bytes:
     pdf = FPDF()
     pdf.add_page()
@@ -45,5 +80,6 @@ def sample_pdf(rows: list[str] = ROWS, password: str = "") -> bytes:
 
 
 if __name__ == "__main__":
-    target = Path(__file__).parents[2] / "web/e2e/sample-statement.pdf"
-    target.write_bytes(sample_pdf())
+    target = Path(__file__).parents[2] / "web/e2e"
+    (target / "sample-card-statement.pdf").write_bytes(sample_pdf())
+    (target / "sample-bank-statement.pdf").write_bytes(sample_pdf(BANK_ROWS))

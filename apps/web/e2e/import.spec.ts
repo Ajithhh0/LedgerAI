@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import { addAccount, register } from "./helpers";
 
 // Made up by apps/api/tests/sample_statement.py
-const SAMPLE = "e2e/sample-statement.pdf";
+const SAMPLE = "e2e/sample-card-statement.pdf";
+const BANK_SAMPLE = "e2e/sample-bank-statement.pdf";
 
 test("a card statement is reviewed, imported once, and becomes a bill to pay", async ({ page }) => {
   await register(page);
@@ -38,4 +39,42 @@ test("a card statement is reviewed, imported once, and becomes a bill to pay", a
   await page.locator("input[type=file]").setInputFiles(SAMPLE);
   await page.getByRole("button", { name: "Read statement" }).click();
   await expect(page.getByText("You've already imported everything")).toBeVisible();
+});
+
+test("a bank statement is answered shop by shop, and paybacks lower spending", async ({ page }) => {
+  await register(page);
+  await addAccount(page, "Cash", "Wallet", "500");
+  await page.goto("/import");
+  await page.locator("input[type=file]").setInputFiles(BANK_SAMPLE);
+  await page.getByRole("button", { name: "Read statement" }).click();
+  await expect(page.getByText("Balance ₹24,738.50.")).toBeVisible();
+  await page.getByLabel("Account name").fill("Federal Bank");
+
+  // The same shop twice is one question.
+  const shop = page.getByRole("listitem").filter({ hasText: "paytm.s1sample" }).first();
+  await expect(shop).toContainText("2 times");
+  await expect(shop.getByLabel("Category for paytm.s1sample", { exact: true })).toHaveValue(
+    /^category:/,
+  );
+  await page.getByLabel("Category for SAMPLE EMPLOYER").selectOption({ label: "Salary" });
+  await page.getByLabel("Category for samplelandlord").selectOption({ label: "Rent" });
+  if (process.env.SHOTS) {
+    const project = test.info().project.name;
+    await page.screenshot({ path: `${process.env.SHOTS}/${project}-bank.png`, fullPage: true });
+  }
+  await page
+    .getByLabel("Category for samplefriend")
+    .selectOption({ label: "Paid back: Takeout & eating out" });
+  await expect(page.getByLabel("Category for ATM withdrawal").locator(":checked")).toHaveText(
+    "To Wallet",
+  );
+  await page.getByRole("button", { name: "Import 10 entries" }).click();
+  await expect(page).toHaveURL("/activity");
+
+  // An entry that was paid back can still be opened and saved as it is.
+  await page.getByRole("button", { name: /samplefriend/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.goto("/accounts");
+  await expect(page.getByRole("button", { name: /Federal Bank/ })).toContainText("₹24,738.50");
 });

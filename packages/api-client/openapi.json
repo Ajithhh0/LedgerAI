@@ -232,6 +232,31 @@
         "title": "BalanceIn",
         "type": "object"
       },
+      "BillOut": {
+        "properties": {
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "later": {
+            "description": "EMI installments that later bills will ask for",
+            "title": "Later",
+            "type": "integer"
+          },
+          "total_due": {
+            "title": "Total Due",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "due_on",
+          "total_due",
+          "later"
+        ],
+        "title": "BillOut",
+        "type": "object"
+      },
       "BudgetOut": {
         "properties": {
           "allowance": {
@@ -902,7 +927,7 @@
             "items": {
               "$ref": "#/components/schemas/LineIn"
             },
-            "maxItems": 2000,
+            "maxItems": 5000,
             "title": "Lines",
             "type": "array"
           },
@@ -917,7 +942,7 @@
                 "type": "null"
               }
             ],
-            "description": "Set to create the card, with account_id as its id",
+            "description": "Set to create the account, with account_id as its id",
             "title": "New Account Name"
           },
           "password": {
@@ -1040,6 +1065,7 @@
         "type": "object"
       },
       "LineIn": {
+        "description": "One line to import, with either a category or another of the user's accounts.",
         "properties": {
           "category_id": {
             "anyOf": [
@@ -1053,7 +1079,7 @@
             ],
             "title": "Category Id"
           },
-          "from_account_id": {
+          "commitment_id": {
             "anyOf": [
               {
                 "format": "uuid",
@@ -1063,13 +1089,36 @@
                 "type": "null"
               }
             ],
-            "description": "For payments of the bill",
-            "title": "From Account Id"
+            "title": "Commitment Id"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
           },
           "index": {
             "minimum": 0.0,
             "title": "Index",
             "type": "integer"
+          },
+          "other_account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Account Id"
           }
         },
         "required": [
@@ -1104,7 +1153,7 @@
                 "type": "null"
               }
             ],
-            "description": "A suggestion. None when the user must choose.",
+            "description": "A suggestion",
             "title": "Category Id"
           },
           "description": {
@@ -1118,10 +1167,38 @@
           "kind": {
             "$ref": "#/components/schemas/LineKind"
           },
+          "money_in": {
+            "title": "Money In",
+            "type": "boolean"
+          },
           "occurred_on": {
             "format": "date",
             "title": "Occurred On",
             "type": "string"
+          },
+          "other_account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Suggested when it looks like money moved between the user's own accounts",
+            "title": "Other Account Id"
+          },
+          "settles": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SettlesOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A planned bill or income this looks like"
           },
           "status": {
             "description": "'entered' means it looks like something already added by hand",
@@ -1140,7 +1217,10 @@
           "description",
           "amount",
           "kind",
+          "money_in",
           "category_id",
+          "other_account_id",
+          "settles",
           "status"
         ],
         "title": "LineOut",
@@ -1469,7 +1549,7 @@
                 "type": "null"
               }
             ],
-            "description": "Compare with this card. Left out, the one used last time.",
+            "description": "Compare with this account. Left out, the likeliest one.",
             "title": "Account Id"
           },
           "file": {
@@ -1479,6 +1559,12 @@
             "maxLength": 5242880,
             "title": "File",
             "type": "string"
+          },
+          "new_account": {
+            "default": false,
+            "description": "Compare with none of them",
+            "title": "New Account",
+            "type": "boolean"
           },
           "password": {
             "default": "",
@@ -1509,17 +1595,32 @@
             ],
             "title": "Account Id"
           },
+          "account_kind": {
+            "enum": [
+              "bank",
+              "card"
+            ],
+            "title": "Account Kind",
+            "type": "string"
+          },
+          "bill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For cards"
+          },
           "closing": {
+            "description": "The account's balance, so negative when owed",
             "title": "Closing",
             "type": "integer"
           },
           "digits": {
             "title": "Digits",
-            "type": "string"
-          },
-          "due_on": {
-            "format": "date",
-            "title": "Due On",
             "type": "string"
           },
           "issuer": {
@@ -1537,19 +1638,15 @@
             "format": "date",
             "title": "Statement On",
             "type": "string"
-          },
-          "total_due": {
-            "title": "Total Due",
-            "type": "integer"
           }
         },
         "required": [
+          "account_kind",
           "issuer",
           "digits",
           "statement_on",
-          "due_on",
-          "total_due",
           "closing",
+          "bill",
           "account_id",
           "lines"
         ],
@@ -1672,6 +1769,31 @@
           "round_up_to"
         ],
         "title": "SettingsIn",
+        "type": "object"
+      },
+      "SettlesOut": {
+        "properties": {
+          "commitment_id": {
+            "format": "uuid",
+            "title": "Commitment Id",
+            "type": "string"
+          },
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "commitment_id",
+          "due_on",
+          "name"
+        ],
+        "title": "SettlesOut",
         "type": "object"
       },
       "SkipIn": {

@@ -633,6 +633,21 @@ export interface components {
              */
             id: string;
         };
+        /** BillOut */
+        BillOut: {
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /**
+             * Later
+             * @description EMI installments that later bills will ask for
+             */
+            later: number;
+            /** Total Due */
+            total_due: number;
+        };
         /** BudgetOut */
         BudgetOut: {
             allowance: components["schemas"]["AllowanceOut"];
@@ -940,7 +955,7 @@ export interface components {
             lines: components["schemas"]["LineIn"][];
             /**
              * New Account Name
-             * @description Set to create the card, with account_id as its id
+             * @description Set to create the account, with account_id as its id
              */
             new_account_name?: string | null;
             /**
@@ -997,17 +1012,21 @@ export interface components {
             /** Spent */
             spent: number;
         };
-        /** LineIn */
+        /**
+         * LineIn
+         * @description One line to import, with either a category or another of the user's accounts.
+         */
         LineIn: {
             /** Category Id */
             category_id?: string | null;
-            /**
-             * From Account Id
-             * @description For payments of the bill
-             */
-            from_account_id?: string | null;
+            /** Commitment Id */
+            commitment_id?: string | null;
+            /** Due On */
+            due_on?: string | null;
             /** Index */
             index: number;
+            /** Other Account Id */
+            other_account_id?: string | null;
         };
         /**
          * LineKind
@@ -1020,7 +1039,7 @@ export interface components {
             amount: number;
             /**
              * Category Id
-             * @description A suggestion. None when the user must choose.
+             * @description A suggestion
              */
             category_id: string | null;
             /** Description */
@@ -1028,11 +1047,20 @@ export interface components {
             /** Index */
             index: number;
             kind: components["schemas"]["LineKind"];
+            /** Money In */
+            money_in: boolean;
             /**
              * Occurred On
              * Format: date
              */
             occurred_on: string;
+            /**
+             * Other Account Id
+             * @description Suggested when it looks like money moved between the user's own accounts
+             */
+            other_account_id: string | null;
+            /** @description A planned bill or income this looks like */
+            settles: components["schemas"]["SettlesOut"] | null;
             /**
              * Status
              * @description 'entered' means it looks like something already added by hand
@@ -1181,7 +1209,7 @@ export interface components {
         PreviewIn: {
             /**
              * Account Id
-             * @description Compare with this card. Left out, the one used last time.
+             * @description Compare with this account. Left out, the likeliest one.
              */
             account_id?: string | null;
             /**
@@ -1190,6 +1218,12 @@ export interface components {
              * @description The PDF, base64
              */
             file: string;
+            /**
+             * New Account
+             * @description Compare with none of them
+             * @default false
+             */
+            new_account: boolean;
             /**
              * Password
              * Format: password
@@ -1201,15 +1235,20 @@ export interface components {
         PreviewOut: {
             /** Account Id */
             account_id: string | null;
-            /** Closing */
+            /**
+             * Account Kind
+             * @enum {string}
+             */
+            account_kind: "bank" | "card";
+            /** @description For cards */
+            bill: components["schemas"]["BillOut"] | null;
+            /**
+             * Closing
+             * @description The account's balance, so negative when owed
+             */
             closing: number;
             /** Digits */
             digits: string;
-            /**
-             * Due On
-             * Format: date
-             */
-            due_on: string;
             /** Issuer */
             issuer: string;
             /** Lines */
@@ -1219,8 +1258,6 @@ export interface components {
              * Format: date
              */
             statement_on: string;
-            /** Total Due */
-            total_due: number;
         };
         /**
          * ProfileUpdate
@@ -1275,6 +1312,21 @@ export interface components {
              * @description Minor units, e.g. paise
              */
             round_up_to: number;
+        };
+        /** SettlesOut */
+        SettlesOut: {
+            /**
+             * Commitment Id
+             * Format: uuid
+             */
+            commitment_id: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Name */
+            name: string;
         };
         /** SkipIn */
         SkipIn: {
@@ -3021,6 +3073,7 @@ export const lineKindValues: ReadonlyArray<FlattenedDeepRequired<components>["sc
 export const lineOutStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LineOut"]["status"]> = ["new", "imported", "entered"];
 export const moneyKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MoneyKind"]> = ["bank", "cash", "card"];
 export const moveSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MoveSource"]> = ["manual", "leftover", "round_up"];
+export const previewOutAccount_kindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PreviewOut"]["account_kind"]> = ["bank", "card"];
 export const streakDayStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["StreakDay"]["state"]> = ["clean", "ate_out", "unknown"];
 export const transactionInKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TransactionIn"]["kind"]> = ["expense", "income", "transfer"];
 export const transactionKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TransactionKind"]> = ["expense", "income", "transfer", "opening", "adjustment", "reversal"];

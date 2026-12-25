@@ -62,7 +62,12 @@ def get_streak(db: Session, user: User) -> StreakOut:
             select(Transaction.occurred_on)
             .join(Posting, Posting.transaction_id == Transaction.id)
             .join(Account, Account.id == Posting.account_id)
-            .where(Transaction.user_id == user.id, Account.key == "takeout", is_live())
+            .where(
+                Transaction.user_id == user.id,
+                Account.key == "takeout",
+                Posting.amount > 0,
+                is_live(),
+            )
         )
     )
     clean = {day for day, ate_out in answers.items() if not ate_out} - bought

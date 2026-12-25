@@ -65,6 +65,8 @@ class Account(Base):
     # Set on built-in categories, so rules can find "takeout" whatever it is named.
     key: Mapped[str | None] = mapped_column(String(32))
     sort: Mapped[int] = mapped_column(default=0, server_default="0")
+    # Which statements belong here, e.g. "Federal Bank 1234". Set by the first import.
+    statement_key: Mapped[str | None] = mapped_column(String(60))
     archived: Mapped[bool] = mapped_column(default=False, server_default="false")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 

@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 from datetime import date, timedelta
-from uuid import UUID, uuid5
+from uuid import UUID, uuid4, uuid5
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select, tuple_
@@ -126,7 +126,12 @@ def _lines(db: Session, user: User, data: TransactionIn) -> Lines:
             )
         )
     }
-    allowed = MONEY_KINDS if data.kind == "transfer" else (AccountKind(data.kind),)
+    allowed = {
+        "expense": (AccountKind.EXPENSE,),
+        # Being paid back for something lowers what was spent on it. It isn't income.
+        "income": (AccountKind.INCOME, AccountKind.EXPENSE),
+        "transfer": MONEY_KINDS,
+    }[data.kind]
     if kinds.get(data.account_id) not in MONEY_KINDS or kinds.get(other_id) not in allowed:
         raise AppError(422, "unknown_account", "That account or category doesn't exist.")
     into_account = data.amount if data.kind == "income" else -data.amount
@@ -190,6 +195,27 @@ def import_entries(db: Session, user: User, entries: list[TransactionIn]) -> int
                 lines=[(account_id, -total), (_balancing_account(db, user), total)],
             )
     return added
+
+
+def match_balance(db: Session, user: User, account_id: UUID, balance: int, on: date) -> None:
+    """Correct an account to its statement, unless the user stated its balance after that."""
+    if _balance_known_on(db, user, account_id) > on:
+        return
+    then = db.scalar(
+        select(func.sum(Posting.amount))
+        .join(Transaction, Transaction.id == Posting.transaction_id)
+        .where(Posting.account_id == account_id, Transaction.occurred_on <= on)
+    )
+    if difference := balance - int(then or 0):
+        _post(
+            db,
+            user,
+            id=uuid4(),
+            kind=TransactionKind.ADJUSTMENT,
+            occurred_on=on,
+            note="Matched to your statement",
+            lines=[(account_id, difference), (_balancing_account(db, user), -difference)],
+        )
 
 
 def _balance_known_on(db: Session, user: User, account_id: UUID) -> date:

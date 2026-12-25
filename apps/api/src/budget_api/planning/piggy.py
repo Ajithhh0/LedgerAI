@@ -69,6 +69,7 @@ def _round_ups_available(db: Session, user: User) -> int:
             Transaction.occurred_on < end,
             Transaction.commitment_id.is_(None),
             Account.kind == AccountKind.EXPENSE,
+            Posting.amount > 0,
             is_live(),
         )
     )

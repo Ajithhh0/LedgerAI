@@ -25,6 +25,12 @@ class Line:
     description: str
     amount: int
     kind: LineKind
+    shop_type: str = ""  # merchant category code, when the bank prints one
+    reference: str = ""  # the bank's own id for the line, when it prints one
+
+    @property
+    def money_in(self) -> bool:
+        return self.kind in (LineKind.CREDIT, LineKind.PAYMENT)
 
 
 @dataclass(frozen=True)
@@ -39,6 +45,17 @@ class CardStatement:
     closing: int
     lines: list[Line]
 
+
+@dataclass(frozen=True)
+class BankStatement:
+    issuer: str
+    digits: str
+    statement_on: date  # the day `closing` was the balance
+    closing: int
+    lines: list[Line]
+
+
+Statement = CardStatement | BankStatement
 
 MONEY = r"-?[\d,]+\.\d\d"
 

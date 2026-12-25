@@ -48,7 +48,7 @@ export function LimitMeter({ limit }: { limit: Limit }) {
         <motion.div
           className={cn("h-full origin-left rounded-full", BAR[limit.level])}
           initial={{ scaleX: 0 }}
-          animate={{ scaleX: Math.min(1, limit.spent / limit.amount) }}
+          animate={{ scaleX: Math.max(0, Math.min(1, limit.spent / limit.amount)) }}
           transition={{ type: "spring", stiffness: 120, damping: 22 }}
         />
       </div>

@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKeyConstraint, String, UniqueConstraint
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKeyConstraint, UniqueConstraint
 from sqlalchemy import func as sql
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -23,8 +23,6 @@ class CardBill(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     user_id: Mapped[UUID] = mapped_column(index=True)
     account_id: Mapped[UUID]
-    issuer: Mapped[str] = mapped_column(String(40))
-    digits: Mapped[str] = mapped_column(String(4))
     statement_on: Mapped[date]
     due_on: Mapped[date]
     total_due: Mapped[int] = mapped_column(BigInteger)

@@ -302,7 +302,12 @@ function EntryForm({ target, preset, onDone }: SheetRequest & { onDone: () => vo
         <Choice
           label="Category"
           options={categories
-            .filter((category) => category.kind === kind)
+            .filter(
+              (category) =>
+                category.kind === kind ||
+                // Being paid back for something: money in, against a spending category.
+                (kind === "income" && category.id === initial?.category_id),
+            )
             .map(({ id, name, key }) => ({ value: id, label: name, icon: categoryIcon(key) }))}
           value={categoryId}
           onChange={setCategoryId}
