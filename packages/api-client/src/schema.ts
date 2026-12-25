@@ -463,6 +463,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/place-names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Place Names */
+        get: operations["list_place_names"];
+        /**
+         * Name Place
+         * @description Give the shop behind a statement's code a name of the user's own.
+         */
+        put: operations["name_place"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/spending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Spending
+         * @description Where a month's money went, for charts. By default the current month.
+         */
+        get: operations["get_spending"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/statements/import": {
         parameters: {
             query?: never;
@@ -851,6 +892,19 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** CategorySpending */
+        CategorySpending: {
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /**
+             * Spent
+             * @description Less what was paid back, so it can be below zero
+             */
+            spent: number;
+        };
         /** CategoryTotal */
         CategoryTotal: {
             /** Amount */
@@ -1023,6 +1077,16 @@ export interface components {
          * @enum {string}
          */
         Currency: "INR" | "USD" | "EUR" | "GBP" | "AED" | "SAR" | "QAR" | "OMR" | "KWD" | "BHD" | "SGD" | "MYR" | "AUD" | "NZD" | "CAD" | "CHF" | "JPY" | "LKR" | "NPR" | "BDT";
+        /** DaySpending */
+        DaySpending: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Spent */
+            spent: number;
+        };
         /** DueOut */
         DueOut: {
             /**
@@ -1234,6 +1298,13 @@ export interface components {
          * @enum {string}
          */
         MoneyKind: "bank" | "cash" | "card";
+        /** MonthSpending */
+        MonthSpending: {
+            /** Month */
+            month: string;
+            /** Spent */
+            spent: number;
+        };
         /** MonthSummary */
         MonthSummary: {
             /** By Category */
@@ -1384,6 +1455,32 @@ export interface components {
             saved: number;
             /** Target */
             target: number | null;
+        };
+        /** Place */
+        Place: {
+            /**
+             * Note
+             * @description The name on the entries
+             */
+            note: string;
+            /** Spent */
+            spent: number;
+            /** Times */
+            times: number;
+        };
+        /** PlaceNameIn */
+        PlaceNameIn: {
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+        };
+        /** PlaceNameOut */
+        PlaceNameOut: {
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
         };
         /** PreviewIn */
         PreviewIn: {
@@ -1553,6 +1650,48 @@ export interface components {
              * Format: date
              */
             due_on: string;
+        };
+        /** SpendingOut */
+        SpendingOut: {
+            /** By Category */
+            by_category: components["schemas"]["CategorySpending"][];
+            /**
+             * Days
+             * @description Every day so far. Unless a category is asked for, leaves out fixed costs.
+             */
+            days: components["schemas"]["DaySpending"][];
+            /** Month */
+            month: string;
+            /**
+             * Months
+             * @description Up to six, oldest first
+             */
+            months: components["schemas"]["MonthSpending"][];
+            /**
+             * Paid Back
+             * @description What put a category below zero, which is usually a wrong category
+             */
+            paid_back: components["schemas"]["TransactionOut"][];
+            /**
+             * Places
+             * @description The largest, over the same entries as `days`
+             */
+            places: components["schemas"]["Place"][];
+            /**
+             * Previous
+             * @description Spent by the same day of the month before. None when that isn't known.
+             */
+            previous: number | null;
+            /**
+             * Since
+             * @description The first entry's day. Nothing is known before it.
+             */
+            since: string | null;
+            /**
+             * Spent
+             * @description Less what was paid back
+             */
+            spent: number;
         };
         /** StreakDay */
         StreakDay: {
@@ -3102,6 +3241,116 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_place_names: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceNameOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    name_place: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceNameIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_spending: {
+        parameters: {
+            query?: {
+                month?: string | null;
+                category_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpendingOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

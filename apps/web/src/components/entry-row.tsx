@@ -7,7 +7,13 @@ import { useEntrySheet, type EntryTarget } from "@/components/entry-sheet";
 import { categoryIcon, kindIcon } from "@/components/icons";
 import type { QueuedEntry } from "@/lib/local-db";
 import { formatMoney } from "@/lib/money";
-import { accountsQuery, categoriesQuery, meQuery, peopleQuery } from "@/lib/queries";
+import {
+  accountsQuery,
+  categoriesQuery,
+  meQuery,
+  peopleQuery,
+  placeNamesQuery,
+} from "@/lib/queries";
 import { ownPart } from "@/lib/split";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +32,8 @@ export function EntryRow({
   const { data: accounts } = useQuery(accountsQuery);
   const { data: categories } = useQuery(categoriesQuery);
   const { data: people } = useQuery(peopleQuery);
+  const { data: places } = useQuery(placeNamesQuery);
+  const title = places?.find(({ note }) => note === entry.note)?.name ?? entry.note;
 
   const personName = (id?: string | null) => people?.find((person) => person.id === id)?.name;
   const accountName = (id?: string | null) =>
@@ -68,7 +76,7 @@ export function EntryRow({
         {createElement(icon, { className: "size-5", strokeWidth: 1.75, "aria-hidden": true })}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{entry.note || what}</span>
+        <span className="block truncate font-medium">{title || what}</span>
         <span
           className={cn(
             "block truncate text-sm text-muted-foreground",

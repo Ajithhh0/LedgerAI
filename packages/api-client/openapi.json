@@ -498,6 +498,26 @@
         "title": "CategoryOut",
         "type": "object"
       },
+      "CategorySpending": {
+        "properties": {
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "spent": {
+            "description": "Less what was paid back, so it can be below zero",
+            "title": "Spent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category_id",
+          "spent"
+        ],
+        "title": "CategorySpending",
+        "type": "object"
+      },
       "CategoryTotal": {
         "properties": {
           "amount": {
@@ -905,6 +925,25 @@
         ],
         "title": "Currency",
         "type": "string"
+      },
+      "DaySpending": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "spent"
+        ],
+        "title": "DaySpending",
+        "type": "object"
       },
       "DueOut": {
         "properties": {
@@ -1384,6 +1423,24 @@
         "title": "MoneyKind",
         "type": "string"
       },
+      "MonthSpending": {
+        "properties": {
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "spent"
+        ],
+        "title": "MonthSpending",
+        "type": "object"
+      },
       "MonthSummary": {
         "properties": {
           "by_category": {
@@ -1724,6 +1781,70 @@
           "saved"
         ],
         "title": "PiggyOut",
+        "type": "object"
+      },
+      "Place": {
+        "properties": {
+          "note": {
+            "description": "The name on the entries",
+            "title": "Note",
+            "type": "string"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "integer"
+          },
+          "times": {
+            "title": "Times",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "note",
+          "spent",
+          "times"
+        ],
+        "title": "Place",
+        "type": "object"
+      },
+      "PlaceNameIn": {
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note",
+          "name"
+        ],
+        "title": "PlaceNameIn",
+        "type": "object"
+      },
+      "PlaceNameOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note",
+          "name"
+        ],
+        "title": "PlaceNameOut",
         "type": "object"
       },
       "PreviewIn": {
@@ -2088,6 +2209,96 @@
           "due_on"
         ],
         "title": "SkipIn",
+        "type": "object"
+      },
+      "SpendingOut": {
+        "properties": {
+          "by_category": {
+            "items": {
+              "$ref": "#/components/schemas/CategorySpending"
+            },
+            "title": "By Category",
+            "type": "array"
+          },
+          "days": {
+            "description": "Every day so far. Unless a category is asked for, leaves out fixed costs.",
+            "items": {
+              "$ref": "#/components/schemas/DaySpending"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "months": {
+            "description": "Up to six, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/MonthSpending"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "paid_back": {
+            "description": "What put a category below zero, which is usually a wrong category",
+            "items": {
+              "$ref": "#/components/schemas/TransactionOut"
+            },
+            "title": "Paid Back",
+            "type": "array"
+          },
+          "places": {
+            "description": "The largest, over the same entries as `days`",
+            "items": {
+              "$ref": "#/components/schemas/Place"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Spent by the same day of the month before. None when that isn't known.",
+            "title": "Previous"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first entry's day. Nothing is known before it.",
+            "title": "Since"
+          },
+          "spent": {
+            "description": "Less what was paid back",
+            "title": "Spent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "since",
+          "spent",
+          "previous",
+          "by_category",
+          "days",
+          "places",
+          "paid_back",
+          "months"
+        ],
+        "title": "SpendingOut",
         "type": "object"
       },
       "StreakDay": {
@@ -4211,6 +4422,162 @@
         "summary": "Move Piggy Money",
         "tags": [
           "planning"
+        ]
+      }
+    },
+    "/api/v1/place-names": {
+      "get": {
+        "operationId": "list_place_names",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlaceNameOut"
+                  },
+                  "title": "Response List Place Names",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "List Place Names",
+        "tags": [
+          "spending"
+        ]
+      },
+      "put": {
+        "description": "Give the shop behind a statement's code a name of the user's own.",
+        "operationId": "name_place",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceNameIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Name Place",
+        "tags": [
+          "spending"
+        ]
+      }
+    },
+    "/api/v1/spending": {
+      "get": {
+        "description": "Where a month's money went, for charts. By default the current month.",
+        "operationId": "get_spending",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Month"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Spending",
+        "tags": [
+          "spending"
         ]
       }
     },

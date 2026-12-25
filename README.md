@@ -61,6 +61,12 @@ added again, and lines on a bank statement can settle up with someone.
 Bills are read by macOS on the computer running the server. Photos aren't stored or sent anywhere.
 On other systems, bills are entered by hand.
 
+## Seeing where money goes
+
+Spending shows a month day by day, by category, by shop and against the month before. Shops that a
+statement lists only as a code can be given a name. Money that came back into a spending category is
+pointed out, because it often means a wrong category.
+
 ## Importing statements
 
 Upload the PDF under Activity. It is read in memory and never stored, and neither is its password.

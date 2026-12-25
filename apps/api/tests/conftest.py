@@ -20,6 +20,10 @@ from budget_api.main import app
 @pytest.fixture(scope="session", autouse=True)
 def database() -> None:
     assert get_engine().url.database == "budget_test"
+    # Browser tests share this database, and older versions can't hold everything they leave.
+    with get_engine().begin() as connection:
+        if connection.scalar(text("SELECT to_regclass('users')")):
+            connection.execute(text("TRUNCATE users CASCADE"))
     config = Config("alembic.ini")
     command.downgrade(config, "base")
     command.upgrade(config, "head")

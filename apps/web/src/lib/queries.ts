@@ -1,4 +1,9 @@
-import { infiniteQueryOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
+import {
+  infiniteQueryOptions,
+  keepPreviousData,
+  queryOptions,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api";
 
 export const meQuery = queryOptions({
@@ -9,6 +14,22 @@ export const meQuery = queryOptions({
 export const accountsQuery = queryOptions({
   queryKey: ["ledger", "accounts"],
   queryFn: () => unwrap(api.GET("/api/v1/accounts")),
+});
+
+export const spendingQuery = (month?: string, categoryId?: string) =>
+  queryOptions({
+    queryKey: ["ledger", "spending", month ?? "now", categoryId ?? "all"],
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/v1/spending", { params: { query: { month, category_id: categoryId } } }),
+      ),
+    // Another month or category: keep the charts in place until the new ones arrive.
+    placeholderData: keepPreviousData,
+  });
+
+export const placeNamesQuery = queryOptions({
+  queryKey: ["ledger", "place-names"],
+  queryFn: () => unwrap(api.GET("/api/v1/place-names")),
 });
 
 export const peopleQuery = queryOptions({

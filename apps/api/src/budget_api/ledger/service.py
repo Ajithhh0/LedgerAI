@@ -178,7 +178,7 @@ def record(db: Session, user: User, data: TransactionIn) -> TransactionOut:
         commitment_id=data.commitment_id,
         due_on=data.due_on,
     )
-    return _present(db, user, [tx])[0]
+    return present(db, user, [tx])[0]
 
 
 def import_entries(db: Session, user: User, entries: list[TransactionIn]) -> int:
@@ -482,10 +482,10 @@ def list_spending(db: Session, user: User, category_key: str) -> list[Transactio
         .where(Transaction.user_id == user.id, Transaction.id.in_(spent), is_live())
         .order_by(Transaction.occurred_on.desc(), Transaction.id)
     )
-    return _present(db, user, list(found))
+    return present(db, user, list(found))
 
 
-def _present(db: Session, user: User, transactions: list[Transaction]) -> list[TransactionOut]:
+def present(db: Session, user: User, transactions: list[Transaction]) -> list[TransactionOut]:
     """Turn postings back into "paid from this, for that"."""
     ids = {p.account_id for tx in transactions for p in tx.postings}
     kinds = {
@@ -541,7 +541,7 @@ def list_transactions(
     rows = list(db.scalars(query.order_by(*(column.desc() for column in order)).limit(limit + 1)))
     page = rows[:limit]
     return TransactionPage(
-        items=_present(db, user, page),
+        items=present(db, user, page),
         next_cursor=page[-1].id if len(rows) > limit else None,
     )
 

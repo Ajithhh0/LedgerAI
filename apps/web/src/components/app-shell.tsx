@@ -7,6 +7,7 @@ import {
   Landmark,
   PiggyBank,
   ReceiptText,
+  ChartColumn,
   Settings,
   Users,
   type LucideIcon,
@@ -28,8 +29,9 @@ import { cn } from "@/lib/utils";
 const NAV: { href: string; label: string; icon: LucideIcon; wideOnly?: boolean }[] = [
   { href: "/", label: "Today", icon: CalendarCheck },
   { href: "/activity", label: "Activity", icon: ReceiptText },
-  // Six tabs is all a phone has room for. There, Today and Settings link to accounts.
+  // Six tabs is all a phone has room for. There, Today links to the others.
   { href: "/accounts", label: "Accounts", icon: Landmark, wideOnly: true },
+  { href: "/spending", label: "Spending", icon: ChartColumn, wideOnly: true },
   { href: "/budget", label: "Budget", icon: ChartPie },
   { href: "/split", label: "Split", icon: Users },
   { href: "/savings", label: "Savings", icon: PiggyBank },

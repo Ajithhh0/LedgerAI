@@ -11,6 +11,7 @@ from budget_api.core.db import Db
 from budget_api.core.errors import ErrorBody, install_error_handler
 from budget_api.ledger.router import router as ledger_router
 from budget_api.planning.router import router as planning_router
+from budget_api.spending.router import router as spending_router
 from budget_api.statements.router import router as statements_router
 
 CLIENT_HEADER = "x-budget-client"
@@ -50,6 +51,7 @@ api.include_router(ledger_router)
 api.include_router(planning_router)
 api.include_router(statements_router)
 api.include_router(bills_router)
+api.include_router(spending_router)
 
 
 @api.get("/health", tags=["system"])

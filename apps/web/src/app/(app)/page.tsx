@@ -17,6 +17,7 @@ import { StreakLine } from "@/components/streak";
 import { useQueued } from "@/components/sync";
 import { Button } from "@/components/ui/button";
 import { useMoney } from "@/hooks/use-money";
+import { cn } from "@/lib/utils";
 import { addDays, monthLabel, todayIn } from "@/lib/dates";
 import {
   accountsQuery,
@@ -120,10 +121,13 @@ function MonthSpending() {
 
   return (
     <section>
-      <h2 className="mb-4 flex items-baseline justify-between text-lg font-medium">
+      <h2 className="flex items-baseline justify-between text-lg font-medium">
         Spent in {monthLabel(summary.month)}
         <span className="tabular-nums">{money(summary.spent)}</span>
       </h2>
+      <Link href="/spending" className={cn(sectionLink, "mb-2 w-fit")}>
+        See charts
+      </Link>
       <ul className="space-y-4">
         {summary.by_category.map(({ category_id, amount }) => {
           const category = categories.find(({ id }) => id === category_id);
