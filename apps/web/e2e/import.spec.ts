@@ -110,3 +110,59 @@ test("a card with no bill yet imports its purchases", async ({ page }) => {
   await page.goto("/accounts");
   await expect(page.getByRole("button", { name: /ICICI Amazon Pay/ })).toContainText("₹3,355.90");
 });
+
+test("importing a payment twice is warned about, and safe to delete", async ({ page }) => {
+  await register(page);
+  await addAccount(page, "Bank account", "Federal Bank", "50000");
+  await addAccount(page, "Credit card", "ICICI Amazon Pay", "3355.90");
+  await page.evaluate(async () => {
+    const accounts = await (await fetch("/api/v1/accounts")).json();
+    const find = (kind: string) => accounts.find((a: { kind: string }) => a.kind === kind);
+    const send = async (path: string, body: object) => {
+      const response = await fetch(`/api/v1/${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Budget-Client": "web" },
+        body: JSON.stringify({ id: crypto.randomUUID(), ...body }),
+      });
+      if (!response.ok) throw new Error(await response.text());
+    };
+    await send("transactions", {
+      kind: "transfer",
+      amount: 125007,
+      occurred_on: "2026-12-05",
+      account_id: find("bank").id,
+      to_account_id: find("card").id,
+      note: "Card payment",
+    });
+    for (const { id, balance } of accounts)
+      await send(`accounts/${id}/correct-balance`, { balance });
+  });
+  await page.goto("/import");
+  await page.locator("input[type=file]").setInputFiles("e2e/sample-icici-statement.pdf");
+  await page.getByRole("button", { name: "Read statement" }).click();
+  for (const name of ["SAMPLE APPS", "SAMPLE CORNER STORE"])
+    await page.getByLabel(`Category for ${name}`).selectOption({ label: "Shopping" });
+  await page
+    .getByLabel("Category for REFUND FROM SHOP")
+    .selectOption({ label: "Paid back: Shopping" });
+  await expect(page.getByText(/^You have Card payment on 5\sDec\.$/)).toBeVisible();
+  await page.getByRole("checkbox", { name: /BBPS Payment received/ }).check();
+  await expect(page.getByText(/^This adds it a second time\./)).toBeVisible();
+  await expect(page.getByText("1 entry you ticked looks like")).toBeVisible();
+  if (process.env.SHOTS)
+    await page.screenshot({
+      path: `${process.env.SHOTS}/${test.info().project.name}-twice.png`,
+      fullPage: true,
+    });
+  await page.getByRole("button", { name: "Import 6 entries" }).click();
+  await expect(page).toHaveURL("/activity");
+
+  await page.getByRole("button", { name: /BBPS Payment received/ }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("button", { name: "Delete" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("button", { name: /BBPS Payment received/ })).toBeHidden();
+  await page.goto("/accounts");
+  await expect(page.getByRole("button", { name: /Federal Bank/ })).toContainText("₹50,000");
+  await expect(page.getByRole("button", { name: /ICICI Amazon Pay/ })).toContainText("₹3,355.90");
+});

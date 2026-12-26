@@ -1086,6 +1086,25 @@
         "title": "DueOut",
         "type": "object"
       },
+      "EnteredOut": {
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "occurred_on": {
+            "format": "date",
+            "title": "Occurred On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "occurred_on",
+          "note"
+        ],
+        "title": "EnteredOut",
+        "type": "object"
+      },
       "ErrorBody": {
         "properties": {
           "code": {
@@ -1382,6 +1401,17 @@
             "title": "Description",
             "type": "string"
           },
+          "entered_as": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnteredOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The entry it looks like"
+          },
           "index": {
             "title": "Index",
             "type": "integer"
@@ -1423,7 +1453,7 @@
             "description": "A planned bill or income this looks like"
           },
           "status": {
-            "description": "'entered' means it looks like something already added by hand",
+            "description": "'entered' means it looks like something already added",
             "enum": [
               "new",
               "imported",
@@ -1443,7 +1473,8 @@
           "category_id",
           "other_account_id",
           "settles",
-          "status"
+          "status",
+          "entered_as"
         ],
         "title": "LineOut",
         "type": "object"

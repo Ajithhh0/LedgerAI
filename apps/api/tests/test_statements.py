@@ -453,3 +453,55 @@ def test_a_card_without_a_bill_yet_keeps_its_balance_and_typed_bill(book: Book) 
         assert book.balance(card) == -3_355_90
     (bill,) = book.get("/budget")["card_bills"]
     assert (bill["left"], bill["typed"]) == (3_000_00, True)
+
+
+def test_changing_an_import_from_before_the_balance_keeps_the_balance(book: Book) -> None:
+    bank, card = book.account("bank", 10_000_00), book.account("card", -3_355_90)
+    paid = book.transfer(bank, card, 1_250_07) | {"occurred_on": "2026-12-05", "note": "cred"}
+    book.post("/transactions", paid)
+    for account, balance in ((bank, 10_000_00), (card, -3_355_90)):
+        fix = {"id": new_id(), "balance": balance}
+        book.post(f"/accounts/{account}/correct-balance", fix)
+
+    def right() -> bool:
+        return (book.balance(bank), book.balance(card)) == (10_000_00, -3_355_90)
+
+    def corrections() -> list[int]:
+        note = "Imported, already in your balance"
+        return [item["amount"] for item in book.items() if item["note"] == note]
+
+    pdf = sample_pdf(ICICI_ROWS)
+    seen = preview(book, pdf=pdf, account_id=card)
+    (twice,) = [line for line in seen["lines"] if line["status"] == "entered"]
+    assert twice["entered_as"] == {"occurred_on": "2026-12-05", "note": "cred"}
+    lines = [*choices(book, seen), {"index": twice["index"], "other_account_id": bank}]
+    assert book.post("/statements/import", upload(pdf, account_id=card, lines=lines)).json() == {
+        "added": 6
+    }
+    assert right()
+    assert len(corrections()) == 2  # one for each account
+    by_note = {item["note"]: item for item in book.items()}
+
+    # Deleting the payment that was added twice, also when the request is sent again.
+    path = f"/transactions/{by_note['BBPS Payment received']['id']}/reverse"
+    reversal = {"id": new_id()}
+    for _ in range(2):
+        assert book.post(path, reversal).status_code == 204
+        assert right()
+    assert len(corrections()) == 1  # the bank's had nothing left to correct
+
+    # A new amount, then another account, which it does take the money from.
+    shop = by_note["SAMPLE CORNER STORE"]
+    changed = book.entry(card, 2_000_00, "shopping", occurred_on="2026-12-16")
+    for _ in range(2):
+        assert book.post(f"/transactions/{shop['id']}/replace", changed).status_code == 200
+        assert right()
+    moved = book.entry(bank, 2_000_00, "shopping", occurred_on="2026-12-16")
+    assert book.post(f"/transactions/{changed['id']}/replace", moved).status_code == 200
+    assert (book.balance(bank), book.balance(card)) == (8_000_00, -3_355_90)
+
+    # Nothing left of the import, and the balance still stands.
+    for name in ("RAZ*Swiggy", "Sample Hypermarket", "SAMPLE APPS", "REFUND FROM SHOP"):
+        book.post(f"/transactions/{by_note[name]['id']}/reverse", {"id": new_id()})
+        assert book.balance(card) == -3_355_90
+    assert corrections() == []

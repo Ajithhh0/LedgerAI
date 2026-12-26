@@ -118,6 +118,35 @@ class Transaction(Base):
     postings: Mapped[list["Posting"]] = relationship(lazy="selectin", order_by="Posting.amount")
 
 
+class AlreadyCounted(Base):
+    """An imported entry from before an account's balance was stated, so already part of it.
+
+    A correction cancels what such entries do to the balance. This says which one, so that
+    changing or deleting the entry later changes the correction too, and not the balance.
+    """
+
+    __tablename__ = "already_counted"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "transaction_id"],
+            ["transactions.user_id", "transactions.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "account_id"], ["accounts.user_id", "accounts.id"], ondelete="CASCADE"
+        ),
+        Index("ix_already_counted_correction", "correction_id"),
+    )
+
+    transaction_id: Mapped[UUID] = mapped_column(primary_key=True)
+    account_id: Mapped[UUID] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID]
+    # None while the entries it covers add up to nothing.
+    correction_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("transactions.id", ondelete="SET NULL")
+    )
+
+
 class Posting(Base):
     __tablename__ = "postings"
     __table_args__ = (

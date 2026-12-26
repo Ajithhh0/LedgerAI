@@ -1200,6 +1200,16 @@ export interface components {
              */
             reserved: boolean;
         };
+        /** EnteredOut */
+        EnteredOut: {
+            /** Note */
+            note: string;
+            /**
+             * Occurred On
+             * Format: date
+             */
+            occurred_on: string;
+        };
         /** ErrorBody */
         ErrorBody: {
             /** Code */
@@ -1323,6 +1333,8 @@ export interface components {
             category_id: string | null;
             /** Description */
             description: string;
+            /** @description The entry it looks like */
+            entered_as: components["schemas"]["EnteredOut"] | null;
             /** Index */
             index: number;
             kind: components["schemas"]["LineKind"];
@@ -1342,7 +1354,7 @@ export interface components {
             settles: components["schemas"]["SettlesOut"] | null;
             /**
              * Status
-             * @description 'entered' means it looks like something already added by hand
+             * @description 'entered' means it looks like something already added
              * @enum {string}
              */
             status: "new" | "imported" | "entered";

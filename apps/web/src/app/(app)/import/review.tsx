@@ -122,6 +122,7 @@ export function Review({
 
   const open = preview.lines.filter((line) => line.status !== "imported");
   const included = open.filter((line) => !skipped.has(line.index));
+  const twice = included.filter(({ status }) => status === "entered").length;
   const placeOf = (line: StatementLine) => chosen[line.index] ?? suggestedPlace(line);
 
   // Sorted by what was suggested, not chosen, so nothing jumps away while it's being answered.
@@ -218,6 +219,18 @@ export function Review({
             {money(group.total)}
           </span>
         </label>
+        {line.entered_as && (
+          <p
+            className={cn(
+              "pl-8 text-sm text-muted-foreground sm:col-span-2",
+              isIn && "font-medium text-destructive",
+            )}
+          >
+            {isIn && "This adds it a second time. "}
+            You have {line.entered_as.note || "an entry of this amount"} on{" "}
+            {shortDate(line.entered_as.occurred_on)}.
+          </p>
+        )}
         {isIn && (
           <PlaceSelect
             id={`place-${line.index}`}
@@ -347,10 +360,16 @@ export function Review({
       )}
       {section(
         "Already added",
-        "These look like entries you have, so they're left out. Tick any that aren't.",
+        "You have these, so they're left out. Only tick one if it was a separate payment.",
         entered,
       )}
 
+      {twice > 0 && (
+        <p role="status" className="font-medium text-destructive">
+          {count(twice)} you ticked {twice === 1 ? "looks" : "look"} like ones you already have.
+          Untick {twice === 1 ? "it" : "them"} unless you really paid twice.
+        </p>
+      )}
       {/* Not sticky: on phones the tab bar would cover it. */}
       <FormActions error={problem ?? save.error?.message} className="static">
         {(open.length > 0 || preview.bill) && (

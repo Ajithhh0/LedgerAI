@@ -28,6 +28,11 @@ class SettlesOut(BaseModel):
     name: str
 
 
+class EnteredOut(BaseModel):
+    occurred_on: date
+    note: str
+
+
 class LineOut(BaseModel):
     index: int
     occurred_on: date
@@ -41,8 +46,9 @@ class LineOut(BaseModel):
     )
     settles: SettlesOut | None = Field(description="A planned bill or income this looks like")
     status: Literal["new", "imported", "entered"] = Field(
-        description="'entered' means it looks like something already added by hand"
+        description="'entered' means it looks like something already added"
     )
+    entered_as: EnteredOut | None = Field(description="The entry it looks like")
 
 
 class BillOut(BaseModel):

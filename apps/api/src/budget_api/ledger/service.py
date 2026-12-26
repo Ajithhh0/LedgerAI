@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from uuid import UUID, uuid4, uuid5
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select, tuple_
+from sqlalchemy import func, select, tuple_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -18,6 +18,7 @@ from budget_api.ledger.models import (
     PAYER_KINDS,
     Account,
     AccountKind,
+    AlreadyCounted,
     Posting,
     Transaction,
     TransactionKind,
@@ -208,17 +209,89 @@ def import_entries(db: Session, user: User, entries: list[TransactionIn]) -> int
             if account_id in known_on and entry.occurred_on <= known_on[account_id]:
                 counted.setdefault(account_id, []).append((entry, amount))
     for account_id, effects in counted.items():
-        if total := sum(amount for _, amount in effects):
-            _post(
-                db,
-                user,
-                id=uuid5(account_id, "|".join(sorted(str(entry.id) for entry, _ in effects))),
-                kind=TransactionKind.ADJUSTMENT,
-                occurred_on=min(entry.occurred_on for entry, _ in effects),
-                note="Imported, already in your balance",
-                lines=[(account_id, -total), (_balancing_account(db, user), total)],
+        correction = _correct_for_import(
+            db,
+            user,
+            id=uuid5(account_id, "|".join(sorted(str(entry.id) for entry, _ in effects))),
+            account_id=account_id,
+            amount=-sum(amount for _, amount in effects),
+            occurred_on=min(entry.occurred_on for entry, _ in effects),
+        )
+        db.add_all(
+            AlreadyCounted(
+                user_id=user.id,
+                transaction_id=entry.id,
+                account_id=account_id,
+                correction_id=correction,
             )
+            for entry, _ in effects
+        )
+    db.flush()
     return added
+
+
+def _correct_for_import(
+    db: Session, user: User, *, id: UUID, account_id: UUID, amount: int, occurred_on: date
+) -> UUID | None:
+    if not amount:
+        return None
+    return _post(
+        db,
+        user,
+        id=id,
+        kind=TransactionKind.ADJUSTMENT,
+        occurred_on=occurred_on,
+        note="Imported, already in your balance",
+        lines=[(account_id, amount), (_balancing_account(db, user), -amount)],
+    ).id
+
+
+def _keep_balances(db: Session, user: User, old: Transaction, new: Transaction | None) -> None:
+    """After `old` is deleted or becomes `new`, keep balances that never depended on it."""
+    of_old = select(AlreadyCounted.account_id).where(AlreadyCounted.transaction_id == old.id)
+    # Locked in the same order as an import does, then read again in case one just changed.
+    for account_id in sorted(db.scalars(of_old).all()):
+        _money_account(db, user, account_id)
+        mark = db.scalars(
+            select(AlreadyCounted)
+            .where(AlreadyCounted.transaction_id == old.id, AlreadyCounted.account_id == account_id)
+            .execution_options(populate_existing=True)
+        ).one()
+        before, after = (
+            sum(p.amount for p in tx.postings if p.account_id == account_id) if tx else 0
+            for tx in (old, new)
+        )
+        covered = mark.correction_id
+        if new and after:
+            db.add(
+                AlreadyCounted(
+                    user_id=user.id,
+                    transaction_id=new.id,
+                    account_id=account_id,
+                    correction_id=covered,
+                )
+            )
+            db.flush()
+        if before == after:
+            continue
+        amount, occurred_on = before - after, old.occurred_on
+        if covered:
+            correction, reversed_by = _lock(db, user, covered)
+            if reversed_by is None:
+                amount += sum(p.amount for p in correction.postings if p.account_id == account_id)
+                occurred_on = correction.occurred_on
+                _cancel(db, user, correction, uuid4())
+        now = _correct_for_import(
+            db, user, id=uuid4(), account_id=account_id, amount=amount, occurred_on=occurred_on
+        )
+        # The others it covered move along. Without one, this entry's own mark is enough.
+        same = AlreadyCounted.correction_id == covered
+        only = AlreadyCounted.transaction_id.in_([old.id, *([new.id] if new else [])])
+        db.execute(
+            update(AlreadyCounted)
+            .where(AlreadyCounted.account_id == account_id, same if covered else only)
+            .values(correction_id=now)
+        )
 
 
 def match_balance(db: Session, user: User, account_id: UUID, balance: int, on: date) -> None:
@@ -289,6 +362,7 @@ def reverse(db: Session, user: User, transaction_id: UUID, reversal_id: UUID) ->
         raise NOT_EDITABLE
     if reversed_by is None:
         _cancel(db, user, tx, reversal_id)
+        _keep_balances(db, user, tx, None)
 
 
 def replace(db: Session, user: User, transaction_id: UUID, data: TransactionIn) -> TransactionOut:
@@ -301,7 +375,10 @@ def replace(db: Session, user: User, transaction_id: UUID, data: TransactionIn) 
         _cancel(db, user, tx, reversal_id)
     elif reversed_by != reversal_id:
         raise AppError(409, "already_changed", "This entry was already changed or deleted.")
-    return record(db, user, data)
+    result = record(db, user, data)
+    if reversed_by is None:
+        _keep_balances(db, user, tx, _find(db, user, data.id))
+    return result
 
 
 def _derived_id(source: UUID) -> UUID:

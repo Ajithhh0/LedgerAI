@@ -35,6 +35,7 @@ from budget_api.statements.schemas import (
     CardBillIn,
     CardLoanOut,
     CardLoanUpdate,
+    EnteredOut,
     ImportIn,
     ImportOut,
     LineIn,
@@ -127,11 +128,11 @@ def preview(db: Session, user: User, data: PreviewIn) -> PreviewOut:
     if not data.new_account:
         account_id = data.account_id or _likely_account(db, user, statement)
     imported: set[int] = set()
-    entered: set[int] = set()
+    entered: dict[int, EnteredOut] = {}
     if account_id:
         _account(db, user, account_id, _kind(statement))
         imported, entered = _already_there(db, user, account_id, lines)
-    fresh = [index for index in range(len(lines)) if index not in imported | entered]
+    fresh = [index for index in range(len(lines)) if index not in imported and index not in entered]
     settles = _settles(db, user, lines, fresh)
 
     keys = {account.key: account.id for account in ledger.list_categories(db, user)}
@@ -177,6 +178,7 @@ def preview(db: Session, user: User, data: PreviewIn) -> PreviewOut:
                 if due
                 else None,
                 status=status,
+                entered_as=entered.get(index),
             )
         )
     bill = None
@@ -259,10 +261,10 @@ def _learned(
 
 def _already_there(
     db: Session, user: User, account_id: UUID, lines: list[Line]
-) -> tuple[set[int], set[int]]:
-    """Lines imported before (even if since edited or deleted), and lines typed in by hand."""
+) -> tuple[set[int], dict[int, EnteredOut]]:
+    """Lines imported before, even if since changed, and ones that look like other entries."""
     if not lines:
-        return set(), set()
+        return set(), {}
     ids = entry_ids(account_id, lines)
     known = set(
         db.scalars(
@@ -272,9 +274,9 @@ def _already_there(
     imported = {index for index, entry_id in enumerate(ids) if entry_id in known}
     days = [line.occurred_on for line in lines]
     candidates = [
-        (day, int(amount))
-        for day, amount in db.execute(
-            select(Transaction.occurred_on, Posting.amount)
+        (day, int(amount), note)
+        for day, amount, note in db.execute(
+            select(Transaction.occurred_on, Posting.amount, Transaction.note)
             .join(Posting, Posting.transaction_id == Transaction.id)
             .where(
                 Transaction.user_id == user.id,
@@ -286,7 +288,7 @@ def _already_there(
             )
         )
     ]
-    entered = set()
+    entered = {}
     for index, line in enumerate(lines):
         if index in imported:
             continue
@@ -298,8 +300,9 @@ def _already_there(
         ]
         if near:
             # Each entry can only account for one line.
-            candidates.remove(min(near, key=lambda entry: abs(entry[0] - line.occurred_on)))
-            entered.add(index)
+            found = min(near, key=lambda entry: abs(entry[0] - line.occurred_on))
+            candidates.remove(found)
+            entered[index] = EnteredOut(occurred_on=found[0], note=found[2])
     return imported, entered
 
 
