@@ -23,3 +23,7 @@ next-env.d.ts
 
 # The server's own data (server.sh)
 /backups/
+
+# Design and editor tools, not part of the app
+/.claude/
+/.impeccable/
