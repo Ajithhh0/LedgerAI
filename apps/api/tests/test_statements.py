@@ -1,17 +1,22 @@
 from base64 import b64encode
 from datetime import date
 from typing import Any
+from uuid import UUID
 
 import pytest
 from book import TODAY, Book, days, new_id
 from sample_statement import BANK_ROWS, ICICI_ROWS, ROWS, sample_pdf
-from sqlalchemy import text
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session
 
+from budget_api.auth.models import User
 from budget_api.core.db import get_engine
 from budget_api.core.errors import AppError
+from budget_api.ledger.models import Account
 from budget_api.statements.categorise import guess
 from budget_api.statements.parsers import federal_bank, icici_card, sbi_card
 from budget_api.statements.parsers.base import Line, LineKind
+from budget_api.statements.service import loan_dues
 
 
 @pytest.fixture
@@ -202,6 +207,11 @@ def test_card_emis_keep_their_names_across_statements(book: Book) -> None:
         "outstanding": 9_000_00,
         "last_bill_on": "2027-09-15",
     }
+    # Each of the nine still to come is paid when its own bill is, a month apart.
+    with Session(get_engine()) as db:
+        user = db.scalars(select(User).join(Account).where(Account.id == UUID(card))).one()
+        dues = loan_dues(db, user)
+    assert dues == [(date(2027, month, 4), 1_100_00) for month in range(2, 11)]
     path = f"/card-loans/{loan['id']}"
     assert book.put(path, {"name": "Croma"}).json()["name"] == "Croma"
     assert Book().put(path, {"name": "Mine now"}).status_code == 404

@@ -27,6 +27,11 @@ export const spendingQuery = (month?: string, categoryId?: string) =>
     placeholderData: keepPreviousData,
   });
 
+export const forecastQuery = queryOptions({
+  queryKey: ["ledger", "forecast"],
+  queryFn: () => unwrap(api.GET("/api/v1/forecast")),
+});
+
 export const placeNamesQuery = queryOptions({
   queryKey: ["ledger", "place-names"],
   queryFn: () => unwrap(api.GET("/api/v1/place-names")),

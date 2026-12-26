@@ -1123,6 +1123,146 @@
         "title": "ErrorBody",
         "type": "object"
       },
+      "ForecastMonthOut": {
+        "description": "From one payday up to the next.",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "fixed": {
+            "description": "Bills, EMIs and EMIs on cards",
+            "title": "Fixed",
+            "type": "integer"
+          },
+          "income": {
+            "description": "Planned income only",
+            "title": "Income",
+            "type": "integer"
+          },
+          "left": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RangeOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of this month's income. Negative when short."
+          },
+          "starts_on": {
+            "format": "date",
+            "title": "Starts On",
+            "type": "string"
+          },
+          "until": {
+            "format": "date",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "starts_on",
+          "until",
+          "days",
+          "income",
+          "fixed",
+          "left"
+        ],
+        "title": "ForecastMonthOut",
+        "type": "object"
+      },
+      "ForecastOut": {
+        "properties": {
+          "a_day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RangeOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Everyday spending. None until enough weeks."
+          },
+          "at_payday": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RangeOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Just before the salary. Negative when short."
+          },
+          "before_everyday": {
+            "description": "What would be left at payday with everything owed paid and nothing else spent",
+            "title": "Before Everyday",
+            "type": "integer"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "months": {
+            "description": "Empty without a payday",
+            "items": {
+              "$ref": "#/components/schemas/ForecastMonthOut"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "one_offs": {
+            "description": "Unusually large payments, left out of `a_day`",
+            "items": {
+              "$ref": "#/components/schemas/OneOffOut"
+            },
+            "title": "One Offs",
+            "type": "array"
+          },
+          "payday_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payday Name"
+          },
+          "until": {
+            "format": "date",
+            "title": "Until",
+            "type": "string"
+          },
+          "weeks": {
+            "description": "Full weeks of spending on record, at most twelve",
+            "title": "Weeks",
+            "type": "integer"
+          },
+          "weeks_needed": {
+            "title": "Weeks Needed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "until",
+          "payday_name",
+          "days",
+          "before_everyday",
+          "at_payday",
+          "weeks",
+          "weeks_needed",
+          "a_day",
+          "one_offs",
+          "months"
+        ],
+        "title": "ForecastOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1595,6 +1735,30 @@
         ],
         "title": "MoveSource",
         "type": "string"
+      },
+      "OneOffOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "integer"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "occurred_on": {
+            "format": "date",
+            "title": "Occurred On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "occurred_on",
+          "note",
+          "amount"
+        ],
+        "title": "OneOffOut",
+        "type": "object"
       },
       "PendingLimit": {
         "properties": {
@@ -2117,6 +2281,29 @@
           }
         },
         "title": "ProfileUpdate",
+        "type": "object"
+      },
+      "RangeOut": {
+        "properties": {
+          "high": {
+            "title": "High",
+            "type": "integer"
+          },
+          "likely": {
+            "title": "Likely",
+            "type": "integer"
+          },
+          "low": {
+            "title": "Low",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "low",
+          "likely",
+          "high"
+        ],
+        "title": "RangeOut",
         "type": "object"
       },
       "RegisterIn": {
@@ -4043,6 +4230,38 @@
           }
         },
         "summary": "Skip Commitment",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/v1/forecast": {
+      "get": {
+        "description": "What is likely to be left at payday and in the months after, going by past spending.",
+        "operationId": "get_forecast",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Get Forecast",
         "tags": [
           "planning"
         ]

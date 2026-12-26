@@ -449,6 +449,24 @@ def list_loans(db: Session, user: User) -> list[CardLoanOut]:
     return [_loan_out(loan) for loan in loans]
 
 
+def loan_dues(db: Session, user: User) -> list[tuple[date, int]]:
+    """When each installment that isn't billed yet will have to be paid, and how much."""
+    paid_by = {
+        (bill.account_id, bill.statement_on): bill.due_on
+        for bill in db.scalars(
+            select(CardBill).where(CardBill.user_id == user.id, CardBill.typed.is_(False))
+        )
+    }
+    loans = db.scalars(
+        select(CardLoan).where(CardLoan.id.in_([x.id for x in list_loans(db, user)]))
+    )
+    return [
+        (add_months(paid_by[loan.account_id, loan.statement_on], step), loan.monthly)
+        for loan in loans
+        for step in range(1, loan.months - loan.paid + 1)
+    ]
+
+
 def rename_loan(db: Session, user: User, loan_id: UUID, data: CardLoanUpdate) -> CardLoanOut:
     loan = db.scalar(select(CardLoan).where(CardLoan.user_id == user.id, CardLoan.id == loan_id))
     if loan is None:

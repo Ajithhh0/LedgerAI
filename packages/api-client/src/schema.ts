@@ -326,6 +326,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Forecast
+         * @description What is likely to be left at payday and in the months after, going by past spending.
+         */
+        get: operations["get_forecast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -1217,6 +1237,74 @@ export interface components {
             /** Message */
             message: string;
         };
+        /**
+         * ForecastMonthOut
+         * @description From one payday up to the next.
+         */
+        ForecastMonthOut: {
+            /** Days */
+            days: number;
+            /**
+             * Fixed
+             * @description Bills, EMIs and EMIs on cards
+             */
+            fixed: number;
+            /**
+             * Income
+             * @description Planned income only
+             */
+            income: number;
+            /** @description Of this month's income. Negative when short. */
+            left: components["schemas"]["RangeOut"] | null;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            /**
+             * Until
+             * Format: date
+             */
+            until: string;
+        };
+        /** ForecastOut */
+        ForecastOut: {
+            /** @description Everyday spending. None until enough weeks. */
+            a_day: components["schemas"]["RangeOut"] | null;
+            /** @description Just before the salary. Negative when short. */
+            at_payday: components["schemas"]["RangeOut"] | null;
+            /**
+             * Before Everyday
+             * @description What would be left at payday with everything owed paid and nothing else spent
+             */
+            before_everyday: number;
+            /** Days */
+            days: number;
+            /**
+             * Months
+             * @description Empty without a payday
+             */
+            months: components["schemas"]["ForecastMonthOut"][];
+            /**
+             * One Offs
+             * @description Unusually large payments, left out of `a_day`
+             */
+            one_offs: components["schemas"]["OneOffOut"][];
+            /** Payday Name */
+            payday_name: string | null;
+            /**
+             * Until
+             * Format: date
+             */
+            until: string;
+            /**
+             * Weeks
+             * @description Full weeks of spending on record, at most twelve
+             */
+            weeks: number;
+            /** Weeks Needed */
+            weeks_needed: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1411,6 +1499,18 @@ export interface components {
          * @enum {string}
          */
         MoveSource: "manual" | "leftover" | "round_up";
+        /** OneOffOut */
+        OneOffOut: {
+            /** Amount */
+            amount: number;
+            /** Note */
+            note: string;
+            /**
+             * Occurred On
+             * Format: date
+             */
+            occurred_on: string;
+        };
         /** PendingLimit */
         PendingLimit: {
             /** Amount */
@@ -1636,6 +1736,15 @@ export interface components {
             display_name?: string | null;
             /** Timezone */
             timezone?: string | null;
+        };
+        /** RangeOut */
+        RangeOut: {
+            /** High */
+            high: number;
+            /** Likely */
+            likely: number;
+            /** Low */
+            low: number;
         };
         /** RegisterIn */
         RegisterIn: {
@@ -2950,6 +3059,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_forecast: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };

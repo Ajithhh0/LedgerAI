@@ -5,13 +5,14 @@ from fastapi import APIRouter
 from budget_api.auth.deps import CurrentUser
 from budget_api.core.db import Db
 from budget_api.core.errors import errors
-from budget_api.planning import budget, commitments, limits, piggy, streak
+from budget_api.planning import budget, commitments, forecast, limits, piggy, streak
 from budget_api.planning.schemas import (
     ArchivedIn,
     BudgetOut,
     CommitmentDetails,
     CommitmentIn,
     CommitmentOut,
+    ForecastOut,
     LimitIn,
     PiggyBanksOut,
     PiggyDetails,
@@ -34,6 +35,12 @@ def get_budget(user: CurrentUser, db: Db) -> BudgetOut:
 @router.put("/budget/settings", status_code=204)
 def save_budget_settings(data: SettingsIn, user: CurrentUser, db: Db) -> None:
     budget.save_settings(db, user, data)
+
+
+@router.get("/forecast")
+def get_forecast(user: CurrentUser, db: Db) -> ForecastOut:
+    """What is likely to be left at payday and in the months after, going by past spending."""
+    return forecast.get_forecast(db, user)
 
 
 @router.get("/commitments")

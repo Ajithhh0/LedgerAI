@@ -217,3 +217,41 @@ class PiggyMoveIn(BaseModel):
 class PiggyBanksOut(BaseModel):
     items: list[PiggyOut]
     round_ups: int = Field(description="This month's round-ups not yet put in a piggy bank")
+
+
+class RangeOut(BaseModel):
+    low: int
+    likely: int
+    high: int
+
+
+class OneOffOut(BaseModel):
+    occurred_on: date
+    note: str
+    amount: int
+
+
+class ForecastMonthOut(BaseModel):
+    """From one payday up to the next."""
+
+    starts_on: date
+    until: date
+    days: int
+    income: int = Field(description="Planned income only")
+    fixed: int = Field(description="Bills, EMIs and EMIs on cards")
+    left: RangeOut | None = Field(description="Of this month's income. Negative when short.")
+
+
+class ForecastOut(BaseModel):
+    until: date
+    payday_name: str | None
+    days: int
+    before_everyday: int = Field(
+        description="What would be left at payday with everything owed paid and nothing else spent"
+    )
+    at_payday: RangeOut | None = Field(description="Just before the salary. Negative when short.")
+    weeks: int = Field(description="Full weeks of spending on record, at most twelve")
+    weeks_needed: int
+    a_day: RangeOut | None = Field(description="Everyday spending. None until enough weeks.")
+    one_offs: list[OneOffOut] = Field(description="Unusually large payments, left out of `a_day`")
+    months: list[ForecastMonthOut] = Field(description="Empty without a payday")
