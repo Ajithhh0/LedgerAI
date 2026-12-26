@@ -47,7 +47,7 @@ function Nav() {
       className="pointer-events-none fixed inset-x-0 bottom-0 z-10 bg-linear-to-t from-background from-40% to-transparent px-3 pt-6 pb-(--tabs-bottom) [view-transition-name:nav] md:pointer-events-auto md:sticky md:inset-x-auto md:top-0 md:h-dvh md:w-56 md:shrink-0 md:border-r md:bg-none md:py-8"
     >
       <p className="mb-6 hidden px-3 text-lg font-semibold tracking-tight md:block">
-        Budget Planner
+        LedgerAI
       </p>
       <ul className="pointer-events-auto isolate mx-auto flex h-(--tabs-height) max-w-md gap-0.5 rounded-3xl border bg-popover p-1.5 shadow-lg shadow-black/10 md:h-auto md:max-w-none md:flex-col md:gap-1 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none dark:shadow-black/40">
         {NAV.map(({ href, label, icon: Icon, wideOnly }) => {

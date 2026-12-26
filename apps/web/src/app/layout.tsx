@@ -7,9 +7,9 @@ import "./globals.css";
 const anek = Anek_Latin({ variable: "--font-anek", subsets: ["latin", "latin-ext"] });
 
 export const metadata: Metadata = {
-  title: { default: "Budget Planner", template: "%s · Budget Planner" },
+  title: { default: "LedgerAI", template: "%s · LedgerAI" },
   description: "A strict monthly budget that tells you what is safe to spend today.",
-  appleWebApp: { capable: true, title: "Budget", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "LedgerAI", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

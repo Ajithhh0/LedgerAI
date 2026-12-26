@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Budget Planner",
-    short_name: "Budget",
+    name: "LedgerAI",
+    short_name: "LedgerAI",
     description: "A strict monthly budget that tells you what is safe to spend today.",
     start_url: "/",
     display: "standalone",

@@ -31,7 +31,7 @@ class BackupOut(BaseModel):
 
 
 app = FastAPI(
-    title="Budget Planner API",
+    title="LedgerAI API",
     version="0.1.0",
     openapi_url="/api/v1/openapi.json",
     docs_url="/api/v1/docs",

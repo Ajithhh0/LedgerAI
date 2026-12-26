@@ -16,6 +16,7 @@ export interface QueuedEntry {
 }
 
 /** Data stored on this device: the queue, and the last server data seen for offline use. */
+// The app's first name. A new one would lose entries still waiting on a device.
 export const localDb = new Dexie("budget-planner") as Dexie & {
   queue: EntityTable<QueuedEntry, "id">;
   cache: EntityTable<{ key: string; value: string }, "key">;

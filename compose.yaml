@@ -1,3 +1,4 @@
+# The stored data belongs to this name, so it stays although the app is now called LedgerAI.
 name: budget-planner
 services:
   db:

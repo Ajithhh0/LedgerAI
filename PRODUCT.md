@@ -16,7 +16,7 @@ Second, others who host it themselves, on iPhone, Android, tablet or desktop.
 
 ## Product Purpose
 
-A strict budget planner you host yourself. It counts bills, EMIs and card dues first, then tells
+LedgerAI is a strict budget planner you host yourself. It counts bills, EMIs and card dues first, then tells
 you what is safe to spend today. Your data stays on your own computer or server.
 
 It succeeds when the user knows what they can spend before they spend it, and reaches payday with

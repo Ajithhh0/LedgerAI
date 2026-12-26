@@ -1,7 +1,7 @@
 [project]
 name = "budget-api"
 version = "0.1.0"
-description = "Backend for Budget Planner"
+description = "Backend for LedgerAI"
 requires-python = ">=3.13"
 license = "MIT"
 dependencies = [

@@ -59,7 +59,7 @@ export function AuthForm({ mode }: { mode: keyof typeof COPY }) {
   return (
     <ViewTransition enter="page" exit="page" default="none">
       <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-5 py-10">
-        <p className="mb-10 text-lg font-semibold tracking-tight text-primary">Budget Planner</p>
+        <p className="mb-10 text-lg font-semibold tracking-tight text-primary">LedgerAI</p>
         <h1 className="mb-6 text-3xl font-semibold tracking-tight">{copy.title}</h1>
         <form onSubmit={onSubmit} className="space-y-5">
           {isNew && (

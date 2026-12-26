@@ -1,4 +1,4 @@
-# Budget Planner
+# LedgerAI
 
 A strict monthly budget planner you host yourself. Early development: accounts, budgets, bills,
 EMIs, streaks, piggy banks, splitting bills, offline use on your phone and statement import
