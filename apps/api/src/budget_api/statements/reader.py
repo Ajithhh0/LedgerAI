@@ -7,13 +7,14 @@ import pdfplumber
 from pdfminer.pdfdocument import PDFPasswordIncorrect
 
 from budget_api.core.errors import AppError
-from budget_api.statements.parsers import federal_bank, sbi_card
+from budget_api.statements.parsers import federal_bank, icici_card, sbi_card
 from budget_api.statements.parsers.base import Statement
 
 # Each knows its own statements by sight, and how to read them.
 PARSERS: tuple[tuple[Callable[[str], bool], Callable[[str], Statement]], ...] = (
     (sbi_card.recognises, sbi_card.parse),
     (federal_bank.recognises, federal_bank.parse),
+    (icici_card.recognises, icici_card.parse),
 )
 MAX_PAGES = 40
 

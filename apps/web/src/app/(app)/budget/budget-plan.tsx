@@ -20,7 +20,13 @@ import { useSheet } from "@/hooks/use-sheet";
 import { api, unwrap } from "@/lib/api";
 import { monthAndYear, shortDate } from "@/lib/dates";
 import { moneyToInput, parseMoney } from "@/lib/money";
-import { accountsQuery, budgetQuery, cardLoansQuery, commitmentsQuery } from "@/lib/queries";
+import {
+  accountsQuery,
+  budgetQuery,
+  cardLoansQuery,
+  commitmentsQuery,
+  peopleQuery,
+} from "@/lib/queries";
 import { CardBillForm, CardsWithoutBill } from "./card-bill";
 import { CardLoans } from "./card-loans";
 import { CommitmentForm } from "./commitment-form";
@@ -167,10 +173,15 @@ function BufferForm({ budget }: { budget: Budget }) {
 }
 
 export function BudgetPlan() {
-  const { data: accounts } = useQuery(accountsQuery);
-  const { data: budget, error } = useQuery(budgetQuery);
-  const { data: commitments = [] } = useQuery(commitmentsQuery);
-  const { data: cardLoans = [] } = useQuery(cardLoansQuery);
+  const accountList = useQuery(accountsQuery);
+  const budgetNow = useQuery(budgetQuery);
+  const planned = useQuery(commitmentsQuery);
+  const loans = useQuery(cardLoansQuery);
+  const people = useQuery(peopleQuery);
+  const accounts = accountList.data;
+  const budget = budgetNow.data;
+  const commitments = planned.data ?? [];
+  const cardLoans = loans.data ?? [];
   const dues = useDues();
   const cardBills = useCardBills();
   const plan = useSheet<{ kind: CommitmentKind; commitment?: Commitment }>();
@@ -197,7 +208,10 @@ export function BudgetPlan() {
       </div>
     );
   }
-  if (!budget) {
+  // Shown all at once: a part arriving late would push buttons away from under a finger.
+  const parts = [accountList, budgetNow, planned, loans, people];
+  if (!budget || parts.some(({ data }) => !data)) {
+    const error = parts.find(({ data, error }) => !data && error)?.error;
     return error ? (
       <p role="alert">{error.message}</p>
     ) : (

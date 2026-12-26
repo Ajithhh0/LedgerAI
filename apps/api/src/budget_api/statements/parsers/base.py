@@ -49,7 +49,7 @@ class CardStatement:
     issuer: str
     digits: str  # the last digits the bank prints
     statement_on: date
-    due_on: date
+    due_on: date | None  # None for the month so far, before there is a bill
     total_due: int
     minimum_due: int
     # Everything owed, including EMI installments that later bills will ask for.

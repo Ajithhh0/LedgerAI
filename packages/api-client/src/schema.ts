@@ -1595,7 +1595,7 @@ export interface components {
              * @enum {string}
              */
             account_kind: "bank" | "card";
-            /** @description For cards */
+            /** @description For cards, once the bill is made */
             bill: components["schemas"]["BillOut"] | null;
             /**
              * Closing

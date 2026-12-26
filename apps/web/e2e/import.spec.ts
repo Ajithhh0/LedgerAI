@@ -91,3 +91,22 @@ test("a bank statement is answered shop by shop, and paybacks lower spending", a
   await page.goto("/accounts");
   await expect(page.getByRole("button", { name: /Federal Bank/ })).toContainText("₹24,738.50");
 });
+
+test("a card with no bill yet imports its purchases", async ({ page }) => {
+  await register(page);
+  await addAccount(page, "Bank account", "Federal Bank", "50000");
+  await addAccount(page, "Credit card", "ICICI Amazon Pay", "3355.90");
+  await page.goto("/import");
+  await page.locator("input[type=file]").setInputFiles("e2e/sample-icici-statement.pdf");
+  await page.getByRole("button", { name: "Read statement" }).click();
+  await expect(page.getByText("₹3,355.90 owed so far. There's no bill yet")).toBeVisible();
+  await expect(page.getByLabel("Card", { exact: true })).toContainText("ICICI Amazon Pay");
+  for (const name of ["SAMPLE APPS", "SAMPLE CORNER STORE"])
+    await page.getByLabel(`Category for ${name}`).selectOption({ label: "Shopping" });
+  const refund = page.getByLabel("Category for REFUND FROM SHOP");
+  await refund.selectOption({ label: "Paid back: Shopping" });
+  await page.getByRole("button", { name: "Import 6 entries" }).click();
+  await expect(page).toHaveURL("/activity");
+  await page.goto("/accounts");
+  await expect(page.getByRole("button", { name: /ICICI Amazon Pay/ })).toContainText("₹3,355.90");
+});

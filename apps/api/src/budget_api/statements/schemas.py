@@ -94,7 +94,7 @@ class PreviewOut(BaseModel):
     digits: str
     statement_on: date
     closing: int = Field(description="The account's balance, so negative when owed")
-    bill: BillOut | None = Field(description="For cards")
+    bill: BillOut | None = Field(description="For cards, once the bill is made")
     account_id: UUID | None
     lines: list[LineOut]
 

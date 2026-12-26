@@ -16,12 +16,18 @@ NAMES: tuple[tuple[str, str], ...] = (
     ),
     ("fuel", "fuel fuels petrol hpcl bpcl iocl"),
     ("transport", "uber ola rapido metro irctc redbus ksrtc fastag parking toll autopark"),
-    ("travel", "makemytrip goibibo cleartrip indigo airindia airbnb oyo airline"),
+    ("travel", "makemytrip goibibo cleartrip indigo airindia airbnb oyo airline ixigo"),
     ("bills", "airtel jio vodafone bsnl kseb electricity broadband insurance recharge"),
-    ("entertainment", "netflix spotify hotstar bookmyshow primevideo youtube pvr inox steam"),
+    (
+        "entertainment",
+        "netflix spotify hotstar bookmyshow primevideo youtube pvr inox steam entertainment",
+    ),
     ("health", "pharmacy medical medicals apollo hospital clinic medplus pharmeasy 1mg lab gym"),
     ("education", "udemy coursera school college university book books"),
-    ("shopping", "amazon flipkart myntra ajio croma meesho nykaa decathlon ikea lifestyle"),
+    (
+        "shopping",
+        "amazon flipkart myntra ajio croma meesho nykaa decathlon ikea lifestyle zudio infiniti",
+    ),
 )
 # Shop types (merchant category codes) printed with UPI payments.
 SHOP_TYPES: tuple[tuple[str, str], ...] = (

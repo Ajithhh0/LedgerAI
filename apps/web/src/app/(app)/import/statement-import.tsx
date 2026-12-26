@@ -63,8 +63,9 @@ export function StatementImport() {
   return (
     <form onSubmit={submit} className="max-w-prose space-y-6">
       <p className="text-muted-foreground">
-        Upload the PDF your bank emails you. Federal Bank and SBI Card work today; Amazon Pay ICICI
-        is next. The file is read on your own computer and isn&apos;t kept.
+        Upload the PDF your bank emails you. Federal Bank, SBI Card and ICICI credit cards (the
+        current statement on its website) work today. The file is read on your own computer and
+        isn&apos;t kept.
       </p>
       <label className="flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-input bg-card p-6 text-center transition-colors hover:bg-accent/60 has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
         <FileUp className="size-7 text-primary" strokeWidth={1.5} aria-hidden />

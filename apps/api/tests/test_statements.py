@@ -4,13 +4,13 @@ from typing import Any
 
 import pytest
 from book import TODAY, Book, days, new_id
-from sample_statement import BANK_ROWS, ROWS, sample_pdf
+from sample_statement import BANK_ROWS, ICICI_ROWS, ROWS, sample_pdf
 from sqlalchemy import text
 
 from budget_api.core.db import get_engine
 from budget_api.core.errors import AppError
 from budget_api.statements.categorise import guess
-from budget_api.statements.parsers import federal_bank, sbi_card
+from budget_api.statements.parsers import federal_bank, icici_card, sbi_card
 from budget_api.statements.parsers.base import Line, LineKind
 
 
@@ -409,3 +409,47 @@ def test_a_statement_replaces_the_typed_bill(book: Book) -> None:
     again = book.put(f"/accounts/{card}/bill", bill | typed_on)
     assert again.json()["code"] == "has_statement"
     assert len(book.get("/card-loans")) > 0
+
+
+def test_reads_an_icici_card_before_its_bill() -> None:
+    statement = icici_card.parse("\n".join(ICICI_ROWS))
+    assert (statement.digits, statement.statement_on) == ("0042", date(2026, 12, 20))
+    assert (statement.due_on, statement.closing) == (None, 3_355_90)
+    assert [(line.kind, line.amount, line.description) for line in statement.lines] == [
+        (LineKind.SPENT, 206_00, "RAZ*Swiggy"),
+        (LineKind.SPENT, 705_10, "Sample Hypermarket"),
+        (LineKind.SPENT, 195_00, "SAMPLE APPS"),
+        (LineKind.SPENT, 2_299_80, "SAMPLE CORNER STORE"),
+        (LineKind.PAYMENT, 1_250_07, "BBPS Payment received"),
+        (LineKind.CREDIT, 50_00, "REFUND FROM SHOP"),
+    ]
+
+
+@pytest.mark.parametrize("index", [i for i, row in enumerate(ICICI_ROWS) if "r. " in row])
+def test_a_missing_icici_line_is_always_noticed(index: int) -> None:
+    with pytest.raises(AppError, match="couldn't be read completely"):
+        icici_card.parse("\n".join(ICICI_ROWS[:index] + ICICI_ROWS[index + 1 :]))
+
+
+def test_a_card_without_a_bill_yet_keeps_its_balance_and_typed_bill(book: Book) -> None:
+    bank, card = book.account("bank", 10_000_00), book.account("card", -3_355_90)
+    paid = book.transfer(bank, card, 1_250_07) | {"occurred_on": "2026-12-05"}
+    assert book.post("/transactions", paid).status_code == 200
+    fix = {"id": new_id(), "balance": -3_355_90}
+    book.post(f"/accounts/{card}/correct-balance", fix)
+    due = {"due_on": str(TODAY + days(10)), "statement_on": str(TODAY), "total_due": 3_000_00}
+    assert book.put(f"/accounts/{card}/bill", due).status_code == 204
+
+    pdf = sample_pdf(ICICI_ROWS)
+    seen = preview(book, pdf=pdf, account_id=card)
+    assert (seen["account_kind"], seen["bill"]) == ("card", None)
+    # The payment typed in before is recognised.
+    assert [x["description"] for x in seen["lines"] if x["status"] == "entered"] == [
+        "BBPS Payment received"
+    ]
+    body = upload(pdf, account_id=card, lines=choices(book, seen))
+    for added in (5, 0):
+        assert book.post("/statements/import", body).json() == {"added": added}
+        assert book.balance(card) == -3_355_90
+    (bill,) = book.get("/budget")["card_bills"]
+    assert (bill["left"], bill["typed"]) == (3_000_00, True)

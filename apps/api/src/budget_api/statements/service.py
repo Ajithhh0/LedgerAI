@@ -180,7 +180,7 @@ def preview(db: Session, user: User, data: PreviewIn) -> PreviewOut:
             )
         )
     bill = None
-    if isinstance(statement, CardStatement):
+    if isinstance(statement, CardStatement) and statement.due_on:
         bill = BillOut(
             due_on=statement.due_on,
             total_due=statement.total_due,
@@ -188,7 +188,7 @@ def preview(db: Session, user: User, data: PreviewIn) -> PreviewOut:
             loans=len(statement.loans),
         )
     return PreviewOut(
-        account_kind="card" if bill else "bank",
+        account_kind="card" if isinstance(statement, CardStatement) else "bank",
         issuer=statement.issuer,
         digits=statement.digits,
         statement_on=statement.statement_on,
@@ -326,8 +326,9 @@ def import_statement(db: Session, user: User, data: ImportIn) -> ImportOut:
     ]
     added = ledger.import_entries(db, user, entries)
     if isinstance(statement, CardStatement):
-        _save_bill(db, user, account.id, statement)
-        _save_loans(db, user, account.id, statement)
+        if statement.due_on:
+            _save_bill(db, user, account.id, statement)
+            _save_loans(db, user, account.id, statement)
     else:
         ledger.match_balance(db, user, account.id, statement.closing, statement.statement_on)
     return ImportOut(added=added)

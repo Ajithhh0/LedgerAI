@@ -1,8 +1,8 @@
 # Budget Planner
 
 A strict monthly budget planner you host yourself. Early development: accounts, budgets, bills,
-EMIs, streaks, piggy banks, splitting bills, offline use on your phone and statement import (Federal Bank, SBI Card)
-work.
+EMIs, streaks, piggy banks, splitting bills, offline use on your phone and statement import
+(Federal Bank, SBI Card, ICICI credit cards) work.
 
 ## Run it
 

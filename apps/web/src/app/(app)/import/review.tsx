@@ -288,7 +288,9 @@ export function Review({
         <p className="mt-1 tabular-nums">
           {preview.bill
             ? `${money(preview.bill.total_due)} to pay by ${shortDate(preview.bill.due_on)}.`
-            : `Balance ${money(preview.closing)}.`}
+            : isCard
+              ? `${money(-preview.closing)} owed so far. There's no bill yet, so add it under Budget when it comes.`
+              : `Balance ${money(preview.closing)}.`}
           {!!preview.bill?.later &&
             ` Another ${money(preview.bill.later)} is EMIs for later bills.`}
         </p>
@@ -330,7 +332,7 @@ export function Review({
       {open.length === 0 && (
         <p>
           You&apos;ve already imported everything in this statement.
-          {isCard && " You can still update the card's bill and EMIs from it."}
+          {preview.bill && " You can still update the card's bill and EMIs from it."}
         </p>
       )}
       {section(
@@ -351,13 +353,13 @@ export function Review({
 
       {/* Not sticky: on phones the tab bar would cover it. */}
       <FormActions error={problem ?? save.error?.message} className="static">
-        {(open.length > 0 || isCard) && (
+        {(open.length > 0 || preview.bill) && (
           <Button type="submit" size="lg" className="flex-1" disabled={save.isPending}>
             {save.isPending
               ? "Importing…"
               : included.length
                 ? `Import ${count(included.length)}`
-                : isCard
+                : preview.bill
                   ? "Update bill and EMIs"
                   : "Save without entries"}
           </Button>

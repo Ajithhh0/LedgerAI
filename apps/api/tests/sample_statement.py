@@ -69,6 +69,29 @@ GRAND TOTAL 16462.50 40201.00
 The Federal Bank Ltd. Corporate Office: Federal Towers""".splitlines()
 
 
+ICICI_ROWS = """VIEW CURRENT STATEMENT
+My Credit Card Details for ASHA SAMPLE-400000******0042
+Card Holder Name ASHA SAMPLE Card Type primary
+Available Credit Limit INR 0 Total Credit Limit INR 0
+Available Cash Limit INR 0 Total Cash Limit INR 0
+Total Amount Due INR 0 Purchases and Other Charges INR 3405.9
+Cash Advances INR 0 Payments and Other Credits INR 1300.07
+Statement Date 20-12-2026 Previous Balance INR 1250.07
+Statement Period 21-11-2026 TO 20-12-2026
+Transaction Details
+Transaction Date Details Amount (INR) Reward Points Reference Number
+18-12-2026 RAZ*Swiggy - 206 Dr. 2 10000000001
+Sampletown ST
+17-12-2026 Sample Hypermarket, 705.1 Dr. 7 10000000002
+SAMPLETOWN, IN
+17-12-2026 SAMPLE APPS -SAMPLETOWN 1 95 Dr. 1 10000000003
+16-12-2026 SAMPLE CORNER 2,299.8 Dr. 8 10000000004
+STORE -
+SAMPLETOWN
+05-12-2026 BBPS Payment received 1250.07 Cr. 0 10000000005
+04-12-2026 REFUND FROM SHOP 50 Cr. -1 10000000006""".splitlines()
+
+
 def sample_pdf(rows: list[str] = ROWS, password: str = "") -> bytes:
     pdf = FPDF()
     pdf.add_page()
@@ -83,4 +106,5 @@ def sample_pdf(rows: list[str] = ROWS, password: str = "") -> bytes:
 if __name__ == "__main__":
     target = Path(__file__).parents[2] / "web/e2e"
     (target / "sample-card-statement.pdf").write_bytes(sample_pdf())
+    (target / "sample-icici-statement.pdf").write_bytes(sample_pdf(ICICI_ROWS))
     (target / "sample-bank-statement.pdf").write_bytes(sample_pdf(BANK_ROWS))

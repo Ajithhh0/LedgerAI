@@ -2006,7 +2006,7 @@
                 "type": "null"
               }
             ],
-            "description": "For cards"
+            "description": "For cards, once the bill is made"
           },
           "closing": {
             "description": "The account's balance, so negative when owed",

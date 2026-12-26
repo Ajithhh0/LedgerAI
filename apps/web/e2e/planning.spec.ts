@@ -230,7 +230,9 @@ test("a card's bill can be typed in, changed and paid", async ({ page }) => {
   await expect(sheet).toBeHidden();
 
   await page.goto("/");
-  await expect(page.getByText("Amazon Pay bill")).toBeVisible();
+  // Until fresh figures arrive, the page shows the ones it saved before.
+  const due = page.getByRole("listitem").filter({ hasText: "Amazon Pay bill" });
+  await expect(due).toContainText("₹21,000");
   await page.getByRole("button", { name: "Mark Amazon Pay bill as paid" }).click();
   await expect(sheet.getByLabel("Amount")).toHaveValue("21000");
   await sheet.getByRole("button", { name: "Save" }).click();
