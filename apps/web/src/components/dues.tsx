@@ -32,7 +32,14 @@ export function useCardBills(until?: string): CardBill[] {
   return (budget?.card_bills ?? []).filter((bill) => !until || bill.due_on <= until);
 }
 
-export function CardBillList({ bills }: { bills: CardBill[] }) {
+export function CardBillList({
+  bills,
+  onEdit,
+}: {
+  bills: CardBill[];
+  /** Offered on bills typed by hand. */
+  onEdit?: (bill: CardBill) => void;
+}) {
   const showEntry = useEntrySheet();
   const { data: accounts } = useQuery(accountsQuery);
   const { money } = useMoney();
@@ -40,8 +47,11 @@ export function CardBillList({ bills }: { bills: CardBill[] }) {
   return (
     <ul className="divide-y">
       {bills.map((bill) => (
-        <li key={bill.account_id} className="flex min-h-16 items-center gap-3 py-3">
-          <div className="flex-1">
+        <li
+          key={bill.account_id}
+          className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 py-3"
+        >
+          <div className="min-w-32 flex-1">
             <p className="font-medium">{bill.name} bill</p>
             <p
               className={cn(
@@ -53,23 +63,35 @@ export function CardBillList({ bills }: { bills: CardBill[] }) {
             </p>
           </div>
           <span className="font-medium tabular-nums">{money(bill.left)}</span>
-          <Button
-            variant="outline"
-            size="lg"
-            aria-label={`Mark ${bill.name} bill as paid`}
-            onClick={() =>
-              showEntry({
-                preset: {
-                  kind: "transfer",
-                  amount: bill.left,
-                  account_id: bank?.id,
-                  to_account_id: bill.account_id,
-                },
-              })
-            }
-          >
-            Paid
-          </Button>
+          <div className="ml-auto flex gap-1">
+            {onEdit && bill.typed && (
+              <Button
+                variant="ghost"
+                size="lg"
+                aria-label={`Change ${bill.name} bill`}
+                onClick={() => onEdit(bill)}
+              >
+                Change
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="lg"
+              aria-label={`Mark ${bill.name} bill as paid`}
+              onClick={() =>
+                showEntry({
+                  preset: {
+                    kind: "transfer",
+                    amount: bill.left,
+                    account_id: bank?.id,
+                    to_account_id: bill.account_id,
+                  },
+                })
+              }
+            >
+              Paid
+            </Button>
+          </div>
         </li>
       ))}
     </ul>

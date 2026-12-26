@@ -25,13 +25,15 @@ export function whatIsOwed(
   budget: Budget,
 ) {
   const cards: Debt[] = accounts
-    .filter(({ kind, balance }) => kind === "card" && balance < 0)
+    .filter(({ kind }) => kind === "card")
     .map(({ id, name, balance }) => {
       const bill = budget.card_bills.find(({ account_id }) => account_id === id);
+      // As on the server: a typed bill wins over a balance that is behind.
+      const asked = bill?.typed ? bill.left + bill.later : 0;
       return {
         id,
         name,
-        amount: -balance,
+        amount: Math.max(-balance, asked),
         due: bill && { amount: bill.left, on: bill.due_on },
       };
     });

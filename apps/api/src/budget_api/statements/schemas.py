@@ -1,10 +1,10 @@
-from datetime import date
-from typing import Annotated, Literal
+from datetime import date, timedelta
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import Base64Bytes, BaseModel, Field, SecretStr
+from pydantic import Base64Bytes, BaseModel, Field, SecretStr, model_validator
 
-from budget_api.ledger.schemas import Name
+from budget_api.ledger.schemas import LIMIT, Amount, Name
 from budget_api.statements.parsers.base import LineKind
 
 MAX_FILE = 5 * 1024 * 1024
@@ -50,6 +50,26 @@ class BillOut(BaseModel):
     total_due: int
     later: int = Field(description="EMI installments that later bills will ask for")
     loans: int = Field(description="How many EMIs could be read")
+
+
+class CardBillIn(BaseModel):
+    """A card's latest bill, typed from the bank's app instead of read from a statement."""
+
+    statement_on: date = Field(description="The day the bill was made")
+    due_on: date
+    total_due: Amount
+    minimum_due: Annotated[int, Field(ge=0, le=LIMIT)] = 0
+    later: Annotated[int, Field(ge=0, le=LIMIT)] = Field(
+        default=0, description="Owed on EMIs that later bills will ask for"
+    )
+
+    @model_validator(mode="after")
+    def check(self) -> Self:
+        if self.minimum_due > self.total_due:
+            raise ValueError("The minimum due can't be more than the total due.")
+        if not timedelta(0) <= self.due_on - self.statement_on <= timedelta(days=60):
+            raise ValueError("The pay-by date has to be within 60 days after the bill date.")
+        return self
 
 
 class CardLoanOut(BaseModel):

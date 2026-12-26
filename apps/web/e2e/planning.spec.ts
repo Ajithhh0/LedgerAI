@@ -198,3 +198,42 @@ test("the streak and what is owed come from the entries and plans", async ({ pag
   await page.goto("/");
   await expect(page.getByRole("link", { name: /You owe ₹64,000 in all/ })).toBeVisible();
 });
+
+test("a card's bill can be typed in, changed and paid", async ({ page }) => {
+  await register(page);
+  await addAccount(page, "Bank account", "Federal Bank", "50000");
+  await addAccount(page, "Credit card", "Amazon Pay", "30000");
+  await page.goto("/budget");
+  await page.getByRole("button", { name: "Add Amazon Pay bill" }).click();
+  const sheet = page.getByRole("dialog");
+  const day = (ahead: number) =>
+    new Date(Date.now() + ahead * 86_400_000).toLocaleDateString("en-CA");
+  await sheet.getByLabel("Total due").fill("35000");
+  await expect(sheet.getByRole("status")).toContainText("only has ₹30,000 owed");
+  await sheet.getByLabel("Total due").fill("20000");
+  await expect(sheet.getByRole("status")).toBeHidden();
+  await sheet.getByLabel("Minimum due (optional)").fill("1000");
+  await sheet.getByLabel("Bill date").fill(day(-1));
+  await sheet.getByLabel("Pay by").fill(day(5));
+  await sheet.getByLabel(/^On EMI/).fill("8000");
+  if (process.env.SHOTS)
+    await page.screenshot({
+      path: `${process.env.SHOTS}/${test.info().project.name}-card-bill.png`,
+    });
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet).toBeHidden();
+
+  await page.getByRole("button", { name: "Change Amazon Pay bill" }).click();
+  await expect(sheet.getByLabel("Minimum due (optional)")).toHaveValue("1000");
+  await sheet.getByLabel("Total due").fill("21000");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet).toBeHidden();
+
+  await page.goto("/");
+  await expect(page.getByText("Amazon Pay bill")).toBeVisible();
+  await page.getByRole("button", { name: "Mark Amazon Pay bill as paid" }).click();
+  await expect(sheet.getByLabel("Amount")).toHaveValue("21000");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByText("Amazon Pay bill")).toBeHidden();
+});

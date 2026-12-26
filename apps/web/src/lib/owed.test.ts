@@ -65,3 +65,15 @@ test("adds up debts once and what leaves every month", () => {
   assert.equal(owed.everyMonth, 923);
   assert.equal(owed.beforePayday, 1005);
 });
+
+test("a typed bill wins over a balance that is behind", () => {
+  const bill = { account_id: "card", left: 200, later: 50, due_on: "2027-01-17", typed: true };
+  const { total } = whatIsOwed(
+    [{ id: "card", kind: "card", name: "Card", balance: -100 }] as Account[],
+    [],
+    [],
+    [],
+    { ...budget, card_bills: [bill] } as Budget,
+  );
+  assert.equal(total, 250);
+});

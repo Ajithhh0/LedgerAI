@@ -147,6 +147,11 @@ class CardBillOut(BaseModel):
     minimum_left: int
     due_on: date
     overdue: bool
+    statement_on: date
+    total_due: int
+    minimum_due: int
+    later: int = Field(description="Owed on EMIs that later bills will ask for")
+    typed: bool = Field(description="Entered by hand, so it can be changed")
 
 
 class BudgetOut(BaseModel):

@@ -346,6 +346,51 @@
         "title": "BudgetOut",
         "type": "object"
       },
+      "CardBillIn": {
+        "description": "A card's latest bill, typed from the bank's app instead of read from a statement.",
+        "properties": {
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "later": {
+            "default": 0,
+            "description": "Owed on EMIs that later bills will ask for",
+            "maximum": 10000000000000.0,
+            "minimum": 0.0,
+            "title": "Later",
+            "type": "integer"
+          },
+          "minimum_due": {
+            "default": 0,
+            "maximum": 10000000000000.0,
+            "minimum": 0.0,
+            "title": "Minimum Due",
+            "type": "integer"
+          },
+          "statement_on": {
+            "description": "The day the bill was made",
+            "format": "date",
+            "title": "Statement On",
+            "type": "string"
+          },
+          "total_due": {
+            "description": "Minor units, e.g. paise",
+            "exclusiveMinimum": 0.0,
+            "maximum": 10000000000000.0,
+            "title": "Total Due",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "statement_on",
+          "due_on",
+          "total_due"
+        ],
+        "title": "CardBillIn",
+        "type": "object"
+      },
       "CardBillOut": {
         "properties": {
           "account_id": {
@@ -358,9 +403,18 @@
             "title": "Due On",
             "type": "string"
           },
+          "later": {
+            "description": "Owed on EMIs that later bills will ask for",
+            "title": "Later",
+            "type": "integer"
+          },
           "left": {
             "description": "Still to pay of the last statement's total",
             "title": "Left",
+            "type": "integer"
+          },
+          "minimum_due": {
+            "title": "Minimum Due",
             "type": "integer"
           },
           "minimum_left": {
@@ -374,6 +428,20 @@
           "overdue": {
             "title": "Overdue",
             "type": "boolean"
+          },
+          "statement_on": {
+            "format": "date",
+            "title": "Statement On",
+            "type": "string"
+          },
+          "total_due": {
+            "title": "Total Due",
+            "type": "integer"
+          },
+          "typed": {
+            "description": "Entered by hand, so it can be changed",
+            "title": "Typed",
+            "type": "boolean"
           }
         },
         "required": [
@@ -382,7 +450,12 @@
           "left",
           "minimum_left",
           "due_on",
-          "overdue"
+          "overdue",
+          "statement_on",
+          "total_due",
+          "minimum_due",
+          "later",
+          "typed"
         ],
         "title": "CardBillOut",
         "type": "object"
@@ -2903,6 +2976,138 @@
         "summary": "Update Account",
         "tags": [
           "ledger"
+        ]
+      }
+    },
+    "/api/v1/accounts/{account_id}/bill": {
+      "delete": {
+        "description": "Remove a bill typed by hand. Ones read from a statement stay.",
+        "operationId": "remove_typed_bill",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Typed Bill",
+        "tags": [
+          "statements"
+        ]
+      },
+      "put": {
+        "description": "Set a card's bill by hand, replacing one typed before. A statement later replaces it.",
+        "operationId": "type_card_bill",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardBillIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Type Card Bill",
+        "tags": [
+          "statements"
         ]
       }
     },

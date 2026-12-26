@@ -49,7 +49,7 @@ CATEGORY_KINDS = (AccountKind.EXPENSE, AccountKind.INCOME)
 NOT_FOUND = AppError(404, "not_found", "That no longer exists.")
 NOT_EDITABLE = AppError(409, "not_editable", "That entry can't be changed.")
 HAS_STATEMENTS = AppError(
-    409, "has_statements", "This card has imported statements, so it has to stay a credit card."
+    409, "has_statements", "This card has bills, so it has to stay a credit card."
 )
 ID_REUSED = AppError(409, "id_reused", "This entry was already saved with different details.")
 

@@ -6,11 +6,12 @@ from statistics import median
 from typing import Literal
 from uuid import UUID, uuid5
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.orm import Session
 
 from budget_api.auth.models import User
+from budget_api.core.clock import today_in
 from budget_api.core.errors import AppError
 from budget_api.ledger import service as ledger
 from budget_api.ledger.models import (
@@ -31,6 +32,7 @@ from budget_api.statements.parsers.base import CardStatement, Line, LineKind, St
 from budget_api.statements.reader import read_statement
 from budget_api.statements.schemas import (
     BillOut,
+    CardBillIn,
     CardLoanOut,
     CardLoanUpdate,
     ImportIn,
@@ -46,6 +48,7 @@ from budget_api.statements.schemas import (
 # A shop's own date and the bank's can differ by a few days, and bills are paid early or late.
 NEARBY = timedelta(days=3)
 DUE_NEARBY = timedelta(days=10)
+SAME_BILL = timedelta(days=20)
 ENTERED_KINDS = (TransactionKind.EXPENSE, TransactionKind.INCOME, TransactionKind.TRANSFER)
 
 
@@ -336,7 +339,16 @@ def _save_bill(db: Session, user: User, account_id: UUID, statement: CardStateme
         "total_due": statement.total_due,
         "minimum_due": statement.minimum_due,
         "closing": statement.closing,
+        "typed": False,
     }
+    # The real bill takes the place of one typed for the same month, whose date may be a bit off.
+    db.execute(
+        delete(CardBill).where(
+            CardBill.account_id == account_id,
+            CardBill.typed,
+            CardBill.statement_on < statement.statement_on + SAME_BILL,
+        )
+    )
     db.execute(
         insert(CardBill)
         .values(user_id=user.id, account_id=account_id, statement_on=statement.statement_on, **bill)
@@ -344,6 +356,37 @@ def _save_bill(db: Session, user: User, account_id: UUID, statement: CardStateme
             index_elements=[CardBill.account_id, CardBill.statement_on], set_=bill
         )
     )
+
+
+def type_bill(db: Session, user: User, account_id: UUID, data: CardBillIn) -> None:
+    account = _account(db, user, account_id, MoneyKind.CARD)
+    if data.statement_on > today_in(user.timezone):
+        raise AppError(422, "not_yet", "The bill date can't be in the future.")
+    read_on = db.scalar(
+        select(func.max(CardBill.statement_on)).where(
+            CardBill.account_id == account.id, CardBill.typed.is_(False)
+        )
+    )
+    if read_on and data.statement_on < read_on + SAME_BILL:
+        raise AppError(409, "has_statement", "That bill is already here, from your statement.")
+    remove_typed_bill(db, user, account.id)
+    db.add(
+        CardBill(
+            user_id=user.id,
+            account_id=account.id,
+            statement_on=data.statement_on,
+            due_on=data.due_on,
+            total_due=data.total_due,
+            minimum_due=data.minimum_due,
+            closing=data.total_due + data.later,
+            typed=True,
+        )
+    )
+
+
+def remove_typed_bill(db: Session, user: User, account_id: UUID) -> None:
+    account = _account(db, user, account_id, MoneyKind.CARD)
+    db.execute(delete(CardBill).where(CardBill.account_id == account.id, CardBill.typed))
 
 
 def _save_loans(db: Session, user: User, account_id: UUID, statement: CardStatement) -> None:
@@ -385,7 +428,7 @@ def list_loans(db: Session, user: User) -> list[CardLoanOut]:
     """EMIs still running on each card's latest statement."""
     latest = (
         select(func.max(CardBill.statement_on))
-        .where(CardBill.account_id == CardLoan.account_id)
+        .where(CardBill.account_id == CardLoan.account_id, CardBill.typed.is_(False))
         .scalar_subquery()
     )
     loans = db.scalars(

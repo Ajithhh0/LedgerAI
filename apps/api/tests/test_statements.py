@@ -349,3 +349,63 @@ def test_incomplete_choices_import_nothing(book: Book) -> None:
     for account in (Book().account("card"), bank):
         body = upload(account_id=account, lines=[good])
         assert book.post("/statements/import", body).status_code == 404
+
+
+def test_a_typed_bill_is_held_back_until_paid(book: Book) -> None:
+    bank, card = book.account("bank", 50_000_00), book.account("card", -30_000_00)
+    path = f"/accounts/{card}/bill"
+    bill = {
+        "statement_on": str(TODAY - days(1)),
+        "due_on": str(TODAY + days(17)),
+        "total_due": 20_000_00,
+        "minimum_due": 1_000_00,
+        "later": 8_000_00,
+    }
+    for wrong in (
+        {"minimum_due": 20_001_00},
+        {"due_on": str(TODAY - days(2))},
+        {"statement_on": str(TODAY + days(1))},
+        {"total_due": 0},
+    ):
+        assert book.put(path, bill | wrong).status_code == 422
+    assert book.put(f"/accounts/{bank}/bill", bill).status_code == 404
+    assert Book().put(path, bill).status_code == 404
+
+    for _ in range(2):  # typing it again replaces it
+        assert book.put(path, bill).status_code == 204
+    budget = book.get("/budget")
+    (seen,) = budget["card_bills"]
+    assert (seen["left"], seen["minimum_left"], seen["typed"]) == (20_000_00, 1_000_00, True)
+    # Bought since the bill and not on EMI, so still held back.
+    assert budget["allowance"]["card_dues"] == 22_000_00
+    assert budget["allowance"]["card_later"] == 8_000_00
+
+    # The bank asks for more than the app knew was owed.
+    assert book.put(path, bill | {"total_due": 25_000_00}).status_code == 204
+    allowance = book.allowance()
+    assert (allowance["card_dues"], allowance["card_later"]) == (25_000_00, 8_000_00)
+    assert book.balance(card) == -30_000_00
+
+    book.post("/transactions", book.transfer(bank, card, 5_000_00))
+    after = book.get("/budget")
+    assert after["card_bills"][0]["left"] == 20_000_00
+    assert after["allowance"]["free"] == allowance["free"]
+
+    assert book.http.delete(f"/api/v1{path}").status_code == 204
+    assert book.get("/budget")["card_bills"] == []
+
+
+def test_a_statement_replaces_the_typed_bill(book: Book) -> None:
+    card = book.account("card", -11_868_00)
+    seen = preview(book, account_id=card)
+    made = date.fromisoformat(seen["statement_on"])
+    bill = {"due_on": str(made + days(18)), "total_due": 3_000_00}
+    typed_on = {"statement_on": str(made + days(1))}
+    assert book.put(f"/accounts/{card}/bill", bill | typed_on).status_code == 204
+    body = upload(account_id=card, lines=[])
+    assert book.post("/statements/import", body).status_code == 200
+    (now,) = book.get("/budget")["card_bills"]
+    assert (now["left"], now["typed"]) == (2_868_00, False)
+    again = book.put(f"/accounts/{card}/bill", bill | typed_on)
+    assert again.json()["code"] == "has_statement"
+    assert len(book.get("/card-loans")) > 0

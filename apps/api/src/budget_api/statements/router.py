@@ -7,6 +7,7 @@ from budget_api.core.db import Db
 from budget_api.core.errors import errors
 from budget_api.statements import service
 from budget_api.statements.schemas import (
+    CardBillIn,
     CardLoanOut,
     CardLoanUpdate,
     ImportIn,
@@ -28,6 +29,18 @@ def preview_statement(data: PreviewIn, user: CurrentUser, db: Db) -> PreviewOut:
 def import_statement(data: ImportIn, user: CurrentUser, db: Db) -> ImportOut:
     """Add the chosen lines. Lines imported before are left as they are."""
     return service.import_statement(db, user, data)
+
+
+@router.put("/accounts/{account_id}/bill", status_code=204, responses=errors(409))
+def type_card_bill(account_id: UUID, data: CardBillIn, user: CurrentUser, db: Db) -> None:
+    """Set a card's bill by hand, replacing one typed before. A statement later replaces it."""
+    service.type_bill(db, user, account_id, data)
+
+
+@router.delete("/accounts/{account_id}/bill", status_code=204)
+def remove_typed_bill(account_id: UUID, user: CurrentUser, db: Db) -> None:
+    """Remove a bill typed by hand. Ones read from a statement stay."""
+    service.remove_typed_bill(db, user, account_id)
 
 
 @router.get("/card-loans")

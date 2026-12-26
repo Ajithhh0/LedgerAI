@@ -156,10 +156,15 @@ def get_budget(db: Session, user: User) -> BudgetOut:
         if known := bills_by_card.get(account.id):
             bill, paid = known
             # Installments the bank hasn't asked for yet come out of later salaries.
-            installments = min(debt, bill.closing - bill.total_due)
+            later_bills = bill.closing - bill.total_due
+            left = max(0, bill.total_due - paid)
+            if bill.typed:
+                # The bank's figure wins over a balance that is behind.
+                debt = max(debt, left + later_bills)
+            installments = min(debt, later_bills)
             debt -= installments
             later += installments
-            if left := max(0, bill.total_due - paid):
+            if left:
                 card_bills.append(
                     CardBillOut(
                         account_id=account.id,
@@ -168,6 +173,11 @@ def get_budget(db: Session, user: User) -> BudgetOut:
                         minimum_left=max(0, bill.minimum_due - paid),
                         due_on=bill.due_on,
                         overdue=bill.due_on < today,
+                        statement_on=bill.statement_on,
+                        total_due=bill.total_due,
+                        minimum_due=bill.minimum_due,
+                        later=later_bills,
+                        typed=bill.typed,
                     )
                 )
         owed += debt

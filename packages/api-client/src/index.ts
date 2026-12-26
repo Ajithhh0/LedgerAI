@@ -24,6 +24,7 @@ export type StatementLine = Schemas["LineOut"];
 export type Streak = Schemas["StreakOut"];
 export type PiggyBank = Schemas["PiggyOut"];
 export type MoveSource = Schemas["MoveSource"];
+export type CardBillInput = Schemas["CardBillIn"];
 export type Spending = Schemas["SpendingOut"];
 export type MonthSummary = Schemas["MonthSummary"];
 

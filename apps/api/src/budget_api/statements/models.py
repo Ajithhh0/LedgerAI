@@ -15,7 +15,7 @@ from budget_api.core.db import Base
 
 
 class CardBill(Base):
-    """What an imported card statement asked for. The entries themselves are in the ledger."""
+    """What a card's bill asked for: read from a statement, or typed until there is one."""
 
     __tablename__ = "card_bills"
     __table_args__ = (
@@ -34,6 +34,7 @@ class CardBill(Base):
     total_due: Mapped[int] = mapped_column(BigInteger)
     minimum_due: Mapped[int] = mapped_column(BigInteger)
     closing: Mapped[int] = mapped_column(BigInteger)
+    typed: Mapped[bool] = mapped_column(server_default=sql.false())
     created_at: Mapped[datetime] = mapped_column(server_default=sql.now())
 
 

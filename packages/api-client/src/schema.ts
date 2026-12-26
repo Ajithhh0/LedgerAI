@@ -39,6 +39,30 @@ export interface paths {
         patch: operations["update_account"];
         trace?: never;
     };
+    "/api/v1/accounts/{account_id}/bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Type Card Bill
+         * @description Set a card's bill by hand, replacing one typed before. A statement later replaces it.
+         */
+        put: operations["type_card_bill"];
+        post?: never;
+        /**
+         * Remove Typed Bill
+         * @description Remove a bill typed by hand. Ones read from a statement stay.
+         */
+        delete: operations["remove_typed_bill"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{account_id}/correct-balance": {
         parameters: {
             query?: never;
@@ -806,6 +830,39 @@ export interface components {
              */
             today: string;
         };
+        /**
+         * CardBillIn
+         * @description A card's latest bill, typed from the bank's app instead of read from a statement.
+         */
+        CardBillIn: {
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /**
+             * Later
+             * @description Owed on EMIs that later bills will ask for
+             * @default 0
+             */
+            later: number;
+            /**
+             * Minimum Due
+             * @default 0
+             */
+            minimum_due: number;
+            /**
+             * Statement On
+             * Format: date
+             * @description The day the bill was made
+             */
+            statement_on: string;
+            /**
+             * Total Due
+             * @description Minor units, e.g. paise
+             */
+            total_due: number;
+        };
         /** CardBillOut */
         CardBillOut: {
             /**
@@ -819,16 +876,35 @@ export interface components {
              */
             due_on: string;
             /**
+             * Later
+             * @description Owed on EMIs that later bills will ask for
+             */
+            later: number;
+            /**
              * Left
              * @description Still to pay of the last statement's total
              */
             left: number;
+            /** Minimum Due */
+            minimum_due: number;
             /** Minimum Left */
             minimum_left: number;
             /** Name */
             name: string;
             /** Overdue */
             overdue: boolean;
+            /**
+             * Statement On
+             * Format: date
+             */
+            statement_on: string;
+            /** Total Due */
+            total_due: number;
+            /**
+             * Typed
+             * @description Entered by hand, so it can be changed
+             */
+            typed: boolean;
         };
         /** CardLoanOut */
         CardLoanOut: {
@@ -2002,6 +2078,113 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    type_card_bill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardBillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_typed_bill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

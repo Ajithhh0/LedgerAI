@@ -1,6 +1,6 @@
 "use client";
 
-import type { Budget, Commitment, CommitmentKind, Limit } from "@budget/api-client";
+import type { Budget, CardBill, Commitment, CommitmentKind, Limit } from "@budget/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Plus, Wallet } from "lucide-react";
 import Link from "next/link";
@@ -21,6 +21,7 @@ import { api, unwrap } from "@/lib/api";
 import { monthAndYear, shortDate } from "@/lib/dates";
 import { moneyToInput, parseMoney } from "@/lib/money";
 import { accountsQuery, budgetQuery, cardLoansQuery, commitmentsQuery } from "@/lib/queries";
+import { CardBillForm, CardsWithoutBill } from "./card-bill";
 import { CardLoans } from "./card-loans";
 import { CommitmentForm } from "./commitment-form";
 import { LimitForm } from "./limit-form";
@@ -174,6 +175,15 @@ export function BudgetPlan() {
   const cardBills = useCardBills();
   const plan = useSheet<{ kind: CommitmentKind; commitment?: Commitment }>();
   const limitSheet = useSheet<Limit>();
+  const cardBill = useSheet<{ accountId: string; bill?: CardBill }>();
+  const unbilled = (accounts ?? []).filter(
+    ({ id, kind, balance, archived }) =>
+      kind === "card" &&
+      !archived &&
+      balance < 0 &&
+      !cardBills.some(({ account_id }) => account_id === id),
+  );
+  const billedCard = accounts?.find(({ id }) => id === cardBill.item?.accountId);
 
   if (accounts?.length === 0) {
     return (
@@ -279,9 +289,13 @@ export function BudgetPlan() {
         {list(emis)}
         <CardLoans />
       </Section>
-      {dues.length + cardBills.length > 0 && (
+      {dues.length + cardBills.length + unbilled.length > 0 && (
         <Section title="Coming up">
-          <CardBillList bills={cardBills} />
+          <CardBillList
+            bills={cardBills}
+            onEdit={(bill) => cardBill.show({ accountId: bill.account_id, bill })}
+          />
+          <CardsWithoutBill cards={unbilled} onAdd={(accountId) => cardBill.show({ accountId })} />
           <DueList dues={dues} canSkip />
         </Section>
       )}
@@ -294,6 +308,20 @@ export function BudgetPlan() {
         </Section>
       )}
 
+      <Sheet
+        open={cardBill.open}
+        onClose={cardBill.close}
+        title={billedCard ? `${billedCard.name} bill` : "Card bill"}
+      >
+        {billedCard && (
+          <CardBillForm
+            key={cardBill.key}
+            card={billedCard}
+            bill={cardBill.item?.bill}
+            onDone={cardBill.close}
+          />
+        )}
+      </Sheet>
       <Sheet open={plan.open} onClose={plan.close} title={planTitle}>
         <CommitmentForm
           key={plan.key}
