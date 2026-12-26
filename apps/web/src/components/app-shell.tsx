@@ -38,35 +38,36 @@ const NAV: { href: string; label: string; icon: LucideIcon; wideOnly?: boolean }
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
-/** Tab bar at the bottom on phones, sidebar from tablet width up. */
+/** Floating tab bar on phones, sidebar from tablet width up. */
 function Nav() {
   const pathname = usePathname();
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-10 border-t bg-card/90 pb-[env(safe-area-inset-bottom)] backdrop-blur [view-transition-name:nav] md:sticky md:inset-x-auto md:top-0 md:h-dvh md:w-56 md:shrink-0 md:border-t-0 md:border-r md:bg-transparent md:px-3 md:py-8"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-10 bg-linear-to-t from-background from-40% to-transparent px-3 pt-6 pb-(--tabs-bottom) [view-transition-name:nav] md:pointer-events-auto md:sticky md:inset-x-auto md:top-0 md:h-dvh md:w-56 md:shrink-0 md:border-r md:bg-none md:py-8"
     >
       <p className="mb-6 hidden px-3 text-lg font-semibold tracking-tight md:block">
         Budget Planner
       </p>
-      <ul className="flex md:flex-col md:gap-1">
+      <ul className="pointer-events-auto isolate mx-auto flex h-(--tabs-height) max-w-md gap-0.5 rounded-3xl border bg-popover p-1.5 shadow-lg shadow-black/10 md:h-auto md:max-w-none md:flex-col md:gap-1 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none dark:shadow-black/40">
         {NAV.map(({ href, label, icon: Icon, wideOnly }) => {
           const active = pathname === href;
           return (
-            <li key={href} className={cn("flex-1", wideOnly && "hidden md:block")}>
+            <li key={href} className={cn("min-w-0 flex-1", wideOnly && "hidden md:block")}>
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:min-h-11 md:flex-row md:justify-start md:gap-3 md:rounded-xl md:px-3 md:text-base",
-                  active && "text-primary hover:text-primary",
+                  "relative flex h-full flex-col items-center justify-center gap-0.5 rounded-[1.125rem] text-[0.6875rem] font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:h-11 md:flex-row md:justify-start md:gap-3 md:rounded-xl md:px-3 md:text-base",
+                  active &&
+                    "text-primary-foreground hover:text-primary-foreground md:text-primary md:hover:text-primary",
                 )}
               >
                 {active && (
                   <motion.span
                     layoutId="nav-active"
                     transition={{ type: "spring", stiffness: 480, damping: 38 }}
-                    className="absolute inset-x-2 inset-y-1 -z-10 rounded-xl bg-accent md:inset-0"
+                    className="absolute inset-0 -z-10 rounded-[1.125rem] bg-primary md:rounded-xl md:bg-accent"
                   />
                 )}
                 <Icon className="size-5" strokeWidth={active ? 2.25 : 1.75} aria-hidden />

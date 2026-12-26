@@ -8,12 +8,13 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "A strict monthly budget that tells you what is safe to spend today.",
     start_url: "/",
     display: "standalone",
-    background_color: "#f1f8f4",
-    theme_color: "#0d5c43",
+    background_color: "#f4f6fb",
+    theme_color: "#1a44cd",
+    // Raise the version when an icon changes: the service worker keeps each address for good.
     icons: [
-      { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
-      { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
-      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/icon-192.png?v=2", sizes: "192x192", type: "image/png" },
+      { src: "/icon-512.png?v=2", sizes: "512x512", type: "image/png" },
+      { src: "/icon-512.png?v=2", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }

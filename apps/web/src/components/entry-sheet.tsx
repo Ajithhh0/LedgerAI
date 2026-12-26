@@ -68,7 +68,7 @@ export function AddEntryButton() {
     <Button
       size="lg"
       onClick={() => showEntry({})}
-      className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-10 size-14 rounded-full p-0 text-base shadow-lg shadow-primary/25 md:static md:h-11 md:w-auto md:px-5 md:shadow-none"
+      className="fixed right-4 bottom-[calc(var(--tabs-bottom)+var(--tabs-height)+0.75rem)] z-10 size-14 rounded-full p-0 text-base shadow-lg shadow-primary/25 md:static md:h-11 md:w-auto md:px-5 md:shadow-none"
     >
       <Plus className="size-6 md:size-5" aria-hidden />
       <span className="sr-only md:not-sr-only">Add entry</span>

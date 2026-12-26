@@ -61,8 +61,8 @@ export function AllowanceCard() {
   return (
     <section
       className={cn(
-        "rounded-2xl bg-primary p-6 text-primary-foreground transition-colors duration-500",
-        (short || over) && "bg-destructive text-white dark:text-black",
+        "rounded-2xl bg-hero p-6 text-hero-foreground transition-colors duration-500",
+        (short || over) && "bg-hero-alert",
       )}
     >
       <h2>{label}</h2>
