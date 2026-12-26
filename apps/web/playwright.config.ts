@@ -31,7 +31,10 @@ export default defineConfig({
             "uv run alembic upgrade head && uv run uvicorn budget_api.main:app --host 127.0.0.1 --port 8100",
           cwd: "../api",
           // Nothing listens at the AI's address, so tests never wait for a real model.
-          env: { BUDGET_DATABASE_URL: DATABASE_URL, BUDGET_AI_URL: "http://127.0.0.1:9" },
+          env: {
+            BUDGET_DATABASE_URL: DATABASE_URL,
+            BUDGET_AI_URL: process.env.E2E_AI_URL ?? "http://127.0.0.1:9",
+          },
           url: "http://127.0.0.1:8100/api/v1/health",
         },
         {

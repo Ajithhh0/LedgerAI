@@ -21,6 +21,7 @@
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
+    "screenshots": "E2E_AI_URL=http://127.0.0.1:11434 SCREENSHOTS=1 pnpm --filter web e2e screenshots --project phone --project desktop",
     "reset-password": "pnpm db:up && pnpm --dir apps/api reset-password"
   }
 }

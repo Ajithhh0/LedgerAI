@@ -1,8 +1,61 @@
 # LedgerAI
 
-A strict monthly budget planner you host yourself. Early development: accounts, budgets, bills,
-EMIs, streaks, piggy banks, splitting bills, offline use on your phone and statement import
-(Federal Bank, SBI Card, ICICI credit cards) work.
+[![CI](https://github.com/Ajithhh0/Budget-Tracker-/actions/workflows/ci.yml/badge.svg)](https://github.com/Ajithhh0/Budget-Tracker-/actions/workflows/ci.yml)
+
+A strict budget planner you host yourself. It sets aside your bills, EMIs and card dues first, then
+tells you what is safe to spend today.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/today-dark.png">
+  <img src="docs/today-light.png" alt="The Today page: ₹1,497 is safe to spend today, with 6 days until payday" width="100%">
+</picture>
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/spending-dark.png">
+  <img src="docs/spending-light.png" alt="A month of spending, with a review of what stands out" width="24%">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/budget-dark.png">
+  <img src="docs/budget-light.png" alt="Safe to spend, and everything that is owed" width="24%">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/savings-dark.png">
+  <img src="docs/savings-light.png" alt="Days without takeout, counted from the entries" width="24%">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/split-dark.png">
+  <img src="docs/split-light.png" alt="Bills shared with friends, and who owes whom" width="24%">
+</picture>
+</p>
+
+<sub>Everyone and every amount in these pictures is made up.</sub>
+
+## What it does
+
+- **Safe to spend today.** Overspend today and every day until payday gets less.
+- **Budgets that hold.** Raising one takes a written reason and a 24-hour wait.
+- **Reads your statements.** Federal Bank, SBI Card and ICICI credit card PDFs, refused unless every
+  line adds up to the bank's own totals.
+- **Bills, EMIs and loans** in one place, with what you owe in all and a savings forecast.
+- **Splits a bill from a photo**, and keeps track of who owes whom.
+- **Works offline on your phone.** Entries sync when it can reach the app again.
+- **Optional AI that costs nothing.** A local model suggests categories and comments on your month.
+  It never works out an amount.
+- **Private.** Statements, photos and entries stay on your own computer or server.
+
+Amounts are in Indian rupees unless you choose another currency. Statements are only read in rupees.
+
+## How it's built
+
+| Part | Made with |
+| --- | --- |
+| Web app | Next.js, React, TypeScript, Tailwind, TanStack Query, Dexie for offline entries |
+| API | FastAPI, SQLAlchemy, Alembic, Python with strict type checks |
+| Data | Postgres, with double-entry accounting enforced by the database |
+| Reading bills | Apple Vision on a Mac, Tesseract elsewhere |
+| AI | Ollama, with answers limited to a fixed list or checked before they are shown |
+| Tests | pytest and Hypothesis, and Playwright on phone, tablet and desktop, run on every push |
 
 ## Run it
 
@@ -154,4 +207,9 @@ pnpm --filter web e2e
 ```
 
 Tests use a separate `budget_test` database and never touch your data.
-# Budget-Tracker-
+
+`pnpm screenshots` makes the pictures above again, using made-up data and a running Ollama.
+
+## Licence
+
+[MIT](LICENSE)

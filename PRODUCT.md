@@ -33,7 +33,7 @@ wait.
 - Installed on the phone's home screen as a web app. The server is often a personal computer that
   may be asleep, so entries are made offline and sync later.
 - Entries come from typing, bank and card statement PDFs, and photos of bills.
-- Real use includes being short of money: ₹0 safe to spend, overdue bills and budgets that are over.
+- It has to work for someone short of money: ₹0 safe to spend, overdue bills and budgets that are over.
 
 ## Capabilities and Constraints
 
@@ -45,13 +45,14 @@ wait.
   takeout), settle up. Entry types are Spent, Received and Moved.
 - "Add entry" sits beside a page's heading on wide screens and within thumb's reach on phones. It is
   not in the sidebar.
-- Undecided: hosting on a rented server, a savings forecast, AI suggestions and price predictions.
+- Optional help from a local AI: suggested categories and comments on a month. The app works out every
+  figure.
+- Undecided: price predictions.
 
 ## Brand Commitments
 
 - Safe to spend stays the first and main thing on Today.
 - The pages and phone tabs stay where they are.
-- The current colours are not a commitment. The owner wants them replaced.
 
 ## Evidence on Hand
 
