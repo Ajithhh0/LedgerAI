@@ -39,7 +39,9 @@ function AccountForm({ account, onDone }: { account?: Account; onDone: () => voi
   const [id] = useState(() => crypto.randomUUID());
   const [kind, setKind] = useState<MoneyKind>(account?.kind ?? "bank");
   const [name, setName] = useState(account?.name ?? "");
-  const startingBalance = account ? moneyToInput(flip(kind, account.balance), currency) : "";
+  const startingBalance = account
+    ? moneyToInput(flip(account.kind, account.balance), currency)
+    : "";
   const [balanceText, setBalanceText] = useState(startingBalance);
   const [problem, setProblem] = useState<string>();
 
@@ -55,10 +57,11 @@ function AccountForm({ account, onDone }: { account?: Account; onDone: () => voi
         return;
       }
       const params = { path: { account_id: account.id } };
-      if (name !== account.name) {
-        await unwrap(api.PATCH("/api/v1/accounts/{account_id}", { params, body: { name } }));
+      if (name !== account.name || kind !== account.kind) {
+        await unwrap(api.PATCH("/api/v1/accounts/{account_id}", { params, body: { name, kind } }));
       }
-      if (balanceText !== startingBalance) {
+      // Becoming a card turns the same figure from money held into money owed.
+      if (balance !== account.balance) {
         const body = { id, balance };
         await unwrap(api.POST("/api/v1/accounts/{account_id}/correct-balance", { params, body }));
       }
@@ -87,7 +90,7 @@ function AccountForm({ account, onDone }: { account?: Account; onDone: () => voi
 
   return (
     <form onSubmit={submit} className="space-y-6">
-      {!account && <Choice label="Type" options={KINDS} value={kind} onChange={setKind} />}
+      {!waiting && <Choice label="Type" options={KINDS} value={kind} onChange={setKind} />}
       <div className="space-y-2">
         <Label htmlFor="account-name">Name</Label>
         <Input

@@ -130,6 +130,10 @@ def test_a_new_card_starts_at_the_statement_balance(book: Book) -> None:
     assert spent[book.categories["takeout"]] == 500_00  # both identical orders count
     assert spent[book.categories["shopping"]] == 10_000_00
 
+    # Its bills need it to stay a card.
+    change = book.http.patch(f"/api/v1/accounts/{card}", json={"kind": "bank"})
+    assert change.json()["code"] == "has_statements"
+
 
 def test_only_the_bill_is_held_back_not_later_installments(book: Book) -> None:
     bank = book.account("bank", 50_000_00)

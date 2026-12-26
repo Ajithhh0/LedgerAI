@@ -40,6 +40,7 @@ from budget_api.ledger.schemas import (
     TransactionPage,
 )
 from budget_api.planning.commitments import check_settlement
+from budget_api.statements.models import CardBill
 
 Lines = list[tuple[UUID, int]]
 
@@ -47,6 +48,9 @@ CATEGORY_KINDS = (AccountKind.EXPENSE, AccountKind.INCOME)
 
 NOT_FOUND = AppError(404, "not_found", "That no longer exists.")
 NOT_EDITABLE = AppError(409, "not_editable", "That entry can't be changed.")
+HAS_STATEMENTS = AppError(
+    409, "has_statements", "This card has imported statements, so it has to stay a credit card."
+)
 ID_REUSED = AppError(409, "id_reused", "This entry was already saved with different details.")
 
 
@@ -428,6 +432,10 @@ def update_person(db: Session, user: User, person_id: UUID, data: PersonUpdate) 
 
 def update_account(db: Session, user: User, account_id: UUID, data: AccountUpdate) -> AccountOut:
     account = _money_account(db, user, account_id)
+    has_bill = select(CardBill.id).where(CardBill.account_id == account.id).limit(1)
+    if data.kind and data.kind != account.kind and db.scalar(has_bill):
+        # Its bills and EMIs would be left without a card.
+        raise HAS_STATEMENTS
     for field, value in data.model_dump(exclude_none=True).items():
         setattr(account, field, value)
     return _account_out(account, _balance(db, account.id))

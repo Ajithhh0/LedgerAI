@@ -37,7 +37,7 @@ def create_account(data: AccountIn, user: CurrentUser, db: Db) -> AccountOut:
     return service.create_account(db, user, data)
 
 
-@router.patch("/accounts/{account_id}", responses=errors(404))
+@router.patch("/accounts/{account_id}", responses=errors(404, 409))
 def update_account(account_id: UUID, data: AccountUpdate, user: CurrentUser, db: Db) -> AccountOut:
     return service.update_account(db, user, account_id, data)
 

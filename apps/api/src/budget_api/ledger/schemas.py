@@ -38,6 +38,7 @@ class AccountUpdate(BaseModel):
     """Fields left out stay as they are."""
 
     name: Name | None = None
+    kind: MoneyKind | None = Field(default=None, description="Leaves the balance as it is")
     archived: bool | None = None
 
 

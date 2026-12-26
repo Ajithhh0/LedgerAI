@@ -56,3 +56,16 @@ test("reopening the app never freezes on saved data", async ({ page }) => {
     await expect(page.getByLabel("Currency")).toHaveValue("INR");
   }
 });
+
+test("a card added as a bank account can be changed to a card", async ({ page }) => {
+  await register(page);
+  await addAccount(page, "Bank account", "Federal Bank", "30000");
+  await addAccount(page, "Bank account", "Amazon Pay", "4000.50");
+  await page.getByRole("button", { name: "Amazon Pay" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByText("Credit card", { exact: true }).click();
+  await expect(sheet.getByLabel("Amount you owe now")).toHaveValue("4000.50");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("button", { name: "Amazon Pay" })).toContainText("₹4,000.50owed");
+});

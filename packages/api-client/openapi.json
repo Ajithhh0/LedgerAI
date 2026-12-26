@@ -82,6 +82,17 @@
             ],
             "title": "Archived"
           },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Leaves the balance as it is"
+          },
           "name": {
             "anyOf": [
               {
@@ -2867,6 +2878,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {

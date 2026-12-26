@@ -678,6 +678,8 @@ export interface components {
         AccountUpdate: {
             /** Archived */
             archived?: boolean | null;
+            /** @description Leaves the balance as it is */
+            kind?: components["schemas"]["MoneyKind"] | null;
             /** Name */
             name?: string | null;
         };
@@ -1991,6 +1993,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

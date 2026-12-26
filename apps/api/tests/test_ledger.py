@@ -4,7 +4,7 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from book import TODAY, Book
+from book import TODAY, Book, new_id
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from sqlalchemy import text
@@ -120,6 +120,19 @@ def test_correcting_a_balance_posts_the_difference(book: Book) -> None:
     for _ in range(2):
         assert book.post(f"/accounts/{bank}/correct-balance", fix).json()["balance"] == 940_00
     assert book.items()[0]["amount"] == -60_00
+    assert book.get("/summary")["spent"] == 0
+
+
+def test_a_card_added_as_a_bank_account_can_be_put_right(book: Book) -> None:
+    book.account("bank", 1_000_00)
+    wrong = book.account("bank", 400_00)
+    assert book.allowance()["held"] == 1_400_00
+    change = book.http.patch(f"/api/v1/accounts/{wrong}", json={"kind": "card"})
+    assert (change.json()["kind"], change.json()["balance"]) == ("card", 400_00)
+    fix = {"id": new_id(), "balance": -400_00}
+    assert book.post(f"/accounts/{wrong}/correct-balance", fix).json()["balance"] == -400_00
+    allowance = book.allowance()
+    assert (allowance["held"], allowance["card_dues"]) == (1_000_00, 400_00)
     assert book.get("/summary")["spent"] == 0
 
 
