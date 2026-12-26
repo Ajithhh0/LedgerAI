@@ -17,5 +17,20 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
+  backup:
+    image: postgres:17-alpine
+    command: ["sh", "/backup.sh", "daily"]
+    init: true # so it stops at once when asked
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: budget
+      PGPASSWORD: budget
+      PGDATABASE: budget
+    volumes:
+      - ./docker/backup.sh:/backup.sh:ro
+      - ${BUDGET_BACKUP_DIR:-${HOME}/budget-planner-backups}:/backups
 volumes:
   db-data:

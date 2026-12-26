@@ -1,12 +1,21 @@
 /** Dates are plain YYYY-MM-DD strings in the user's own timezone. */
 
-export const todayIn = (timezone: string) =>
+export const todayIn = (timezone: string) => dayIn(new Date(), timezone);
+
+/** The day it was somewhere at a moment in time. */
+export const dayIn = (moment: Date | string, timezone: string) =>
   new Intl.DateTimeFormat("en-CA", {
     timeZone: timezone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(new Date());
+  }).format(new Date(moment));
+
+/** "11:54 am" */
+export const timeIn = (moment: string, timezone: string) =>
+  new Intl.DateTimeFormat("en-IN", { timeZone: timezone, timeStyle: "short" }).format(
+    new Date(moment),
+  );
 
 const utc = (day: string) => new Date(`${day}T00:00:00Z`);
 

@@ -1,14 +1,18 @@
 from collections.abc import Awaitable, Callable
+from datetime import datetime
 
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import text
 
+from budget_api.auth.deps import CurrentUser
 from budget_api.auth.router import router as auth_router
 from budget_api.bills.router import router as bills_router
+from budget_api.core.backups import last_backup
+from budget_api.core.config import get_settings
 from budget_api.core.db import Db
-from budget_api.core.errors import ErrorBody, install_error_handler
+from budget_api.core.errors import ErrorBody, errors, install_error_handler
 from budget_api.ledger.router import router as ledger_router
 from budget_api.planning.router import router as planning_router
 from budget_api.spending.router import router as spending_router
@@ -20,6 +24,10 @@ SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 class Health(BaseModel):
     status: str
+
+
+class BackupOut(BaseModel):
+    last_at: datetime | None
 
 
 app = FastAPI(
@@ -58,6 +66,12 @@ api.include_router(spending_router)
 def health(db: Db) -> Health:
     db.execute(text("SELECT 1"))
     return Health(status="ok")
+
+
+@api.get("/backup", tags=["system"], responses=errors(401))
+def get_backup(user: CurrentUser) -> BackupOut:
+    """When the last whole backup was made."""
+    return BackupOut(last_at=last_backup(get_settings().backup_dir))
 
 
 app.include_router(api)

@@ -31,6 +31,21 @@ The app stays on your computer, and your phone reaches it privately through
 Entries made while the computer or Tailscale is off are kept on the phone. They sync the next
 time the app is open and can reach the computer. `tailscale serve reset` undoes step 3.
 
+## Backups
+
+While the database runs, it is backed up once a day to `~/budget-planner-backups`, and each time
+`pnpm phone` starts, before any update. Every file is read back in full before it counts. The last
+14 days that have one are kept, and one a month for a year. Settings shows when the last was made.
+
+```sh
+pnpm db:backup                 # make one now
+pnpm db:restore                # list them
+pnpm db:restore <file>         # go back to one; stop the app first
+```
+
+Restoring saves the current data first. Set `BUDGET_BACKUP_DIR` in your shell to use another folder.
+The files aren't encrypted, and they are on the same computer, so keep a copy somewhere else too.
+
 ## How money is stored
 
 - Every entry is double-entry and adds up to zero, so paying a card bill is never counted as

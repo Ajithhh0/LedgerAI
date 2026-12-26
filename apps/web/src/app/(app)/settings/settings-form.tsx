@@ -16,6 +16,7 @@ import { api, unwrap } from "@/lib/api";
 import { accountsQuery, meQuery } from "@/lib/queries";
 import { switchSession } from "@/lib/session";
 import { timezoneOptions } from "@/lib/timezones";
+import { Backups } from "./backups";
 
 const currencyNames = new Intl.DisplayNames("en", { type: "currency" });
 
@@ -119,11 +120,7 @@ export function SettingsForm() {
       <ProfileForm key={`${user.display_name} ${user.currency} ${user.timezone}`} user={user} />
       <div className="max-w-xs space-y-2">
         <Label htmlFor="theme">Appearance</Label>
-        <NativeSelect
-          id="theme"
-          value={theme}
-          onChange={(event) => setTheme(event.target.value)}
-        >
+        <NativeSelect id="theme" value={theme} onChange={(event) => setTheme(event.target.value)}>
           <option value="system">Match my device</option>
           <option value="light">Light</option>
           <option value="dark">Dark</option>
@@ -135,6 +132,7 @@ export function SettingsForm() {
           <Link href="/accounts">Add or edit accounts</Link>
         </Button>
       </div>
+      <Backups timezone={user.timezone} />
       <InstallHint />
       <div className="space-y-3 border-t pt-6">
         <p className="text-muted-foreground">Signed in as {user.email}</p>

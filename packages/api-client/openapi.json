@@ -226,6 +226,27 @@
         "title": "ArchivedIn",
         "type": "object"
       },
+      "BackupOut": {
+        "properties": {
+          "last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last At"
+          }
+        },
+        "required": [
+          "last_at"
+        ],
+        "title": "BackupOut",
+        "type": "object"
+      },
       "BalanceIn": {
         "properties": {
           "balance": {
@@ -3635,6 +3656,38 @@
         "summary": "Register",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/backup": {
+      "get": {
+        "description": "When the last whole backup was made.",
+        "operationId": "get_backup",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Get Backup",
+        "tags": [
+          "system"
         ]
       }
     },
