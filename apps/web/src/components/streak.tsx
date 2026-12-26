@@ -92,7 +92,7 @@ export function StreakPanel() {
   const streak = useStreak();
   const { money } = useMoney();
   const [picked, setPicked] = useState<string>();
-  if (!streak) return null;
+  if (!streak) return <Skeleton className="h-96 w-full rounded-2xl" />;
   const { current, best, last, days, today } = streak;
   const broken = days.filter(({ state }) => state === "takeout");
   const shown = broken.find(({ day }) => day === picked) ?? broken.at(-1);

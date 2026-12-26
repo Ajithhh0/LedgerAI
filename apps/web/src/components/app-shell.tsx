@@ -22,7 +22,21 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { ApiError } from "@/lib/api";
-import { categoriesQuery, meQuery, peopleQuery } from "@/lib/queries";
+import { todayIn } from "@/lib/dates";
+import {
+  accountsQuery,
+  budgetQuery,
+  cardLoansQuery,
+  categoriesQuery,
+  commitmentsQuery,
+  forecastQuery,
+  meQuery,
+  peopleQuery,
+  piggyBanksQuery,
+  spendingQuery,
+  streakQuery,
+  transactionsQuery,
+} from "@/lib/queries";
 import { switchSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -44,11 +58,9 @@ function Nav() {
   return (
     <nav
       aria-label="Main"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-10 bg-linear-to-t from-background from-40% to-transparent px-3 pt-6 pb-(--tabs-bottom) [view-transition-name:nav] md:pointer-events-auto md:sticky md:inset-x-auto md:top-0 md:h-dvh md:w-56 md:shrink-0 md:border-r md:bg-none md:py-8"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-10 bg-linear-to-t from-background from-40% to-transparent px-3 pt-6 pb-(--tabs-bottom) md:pointer-events-auto md:sticky md:inset-x-auto md:top-0 md:h-dvh md:w-56 md:shrink-0 md:border-r md:bg-none md:py-8"
     >
-      <p className="mb-6 hidden px-3 text-lg font-semibold tracking-tight md:block">
-        LedgerAI
-      </p>
+      <p className="mb-6 hidden px-3 text-lg font-semibold tracking-tight md:block">LedgerAI</p>
       <ul className="pointer-events-auto isolate mx-auto flex h-(--tabs-height) max-w-md gap-0.5 rounded-3xl border bg-popover p-1.5 shadow-lg shadow-black/10 md:h-auto md:max-w-none md:flex-col md:gap-1 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none dark:shadow-black/40">
         {NAV.map(({ href, label, icon: Icon, wideOnly }) => {
           const active = pathname === href;
@@ -100,6 +112,25 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [client, signedOut]);
 
   const userId = user?.id;
+  const timezone = user?.timezone;
+  useEffect(() => {
+    // What the other pages show first, so they open complete instead of filling in.
+    if (!userId || !timezone) return;
+    // Once the page being looked at has had its turn.
+    const later = setTimeout(() => {
+      void client.prefetchQuery(budgetQuery);
+      void client.prefetchQuery(commitmentsQuery);
+      void client.prefetchQuery(cardLoansQuery);
+      void client.prefetchQuery(streakQuery);
+      void client.prefetchQuery(accountsQuery);
+      void client.prefetchQuery(forecastQuery);
+      void client.prefetchQuery(piggyBanksQuery);
+      void client.prefetchQuery(spendingQuery(todayIn(timezone).slice(0, 7)));
+      void client.prefetchInfiniteQuery(transactionsQuery);
+    }, 1000);
+    return () => clearTimeout(later);
+  }, [client, userId, timezone]);
+
   useEffect(() => {
     // Save the pages for opening without a connection.
     if (!userId || process.env.NODE_ENV !== "production" || !navigator.serviceWorker) return;

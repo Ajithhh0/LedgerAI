@@ -69,3 +69,20 @@ test("a card added as a bank account can be changed to a card", async ({ page })
   await expect(sheet).toBeHidden();
   await expect(page.getByRole("button", { name: "Amazon Pay" })).toContainText("₹4,000.50owed");
 });
+
+test("pages change at once, without freezing taps", async ({ page }) => {
+  await register(page);
+  await page.evaluate(() => {
+    const start = document.startViewTransition?.bind(document);
+    if (start)
+      document.startViewTransition = (...args) => {
+        document.title = "frozen";
+        return start(...args);
+      };
+  });
+  for (const name of ["Budget", "Savings", "Activity"]) {
+    await page.getByRole("link", { name, exact: true }).click();
+    await expect(page.getByRole("heading", { name, exact: true, level: 1 })).toBeVisible();
+    await expect(page).toHaveTitle(`${name} · LedgerAI`);
+  }
+});
