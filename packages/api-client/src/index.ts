@@ -26,13 +26,16 @@ export type PiggyBank = Schemas["PiggyOut"];
 export type MoveSource = Schemas["MoveSource"];
 export type CardBillInput = Schemas["CardBillIn"];
 export type Forecast = Schemas["ForecastOut"];
+export type AiReview = Schemas["ReviewOut"];
+export type AiFact = Schemas["Fact"];
 export type Spending = Schemas["SpendingOut"];
 export type MonthSummary = Schemas["MonthSummary"];
 
 /** A sleeping or unreachable server never answers, so give up rather than hang. */
 const TIMEOUT_MS = 10_000;
-/** The first scan after the server's computer starts has to load its text reader. */
-const SCAN_TIMEOUT_MS = 60_000;
+/** Scans and the AI are slow, above all the first time, when the server has to load them. */
+const SLOW_TIMEOUT_MS = 60_000;
+const SLOW = /\/(bills\/scan|ai\/shops|ai\/review)$/;
 
 /** Typed client for the backend. The header is the backend's CSRF check. */
 export function createApiClient(baseUrl = "") {
@@ -41,7 +44,7 @@ export function createApiClient(baseUrl = "") {
     credentials: "same-origin",
     headers: { "X-Budget-Client": "web" },
     fetch: (request) => {
-      const patience = request.url.endsWith("/bills/scan") ? SCAN_TIMEOUT_MS : TIMEOUT_MS;
+      const patience = SLOW.test(request.url) ? SLOW_TIMEOUT_MS : TIMEOUT_MS;
       return fetch(request, { signal: AbortSignal.timeout(patience) });
     },
   });

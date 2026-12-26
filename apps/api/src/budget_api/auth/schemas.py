@@ -74,6 +74,7 @@ class ProfileUpdate(BaseModel):
     display_name: DisplayName | None = None
     currency: Currency | None = None
     timezone: Timezone | None = None
+    ai_on: bool | None = None
 
 
 class UserOut(BaseModel):
@@ -84,3 +85,4 @@ class UserOut(BaseModel):
     display_name: str
     currency: Currency
     timezone: str
+    ai_on: bool = Field(description="Whether the user wants help from the AI")

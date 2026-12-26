@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import text
 
+from budget_api.assistant.router import router as assistant_router
 from budget_api.auth.deps import CurrentUser
 from budget_api.auth.router import router as auth_router
 from budget_api.bills.router import router as bills_router
@@ -60,6 +61,7 @@ api.include_router(planning_router)
 api.include_router(statements_router)
 api.include_router(bills_router)
 api.include_router(spending_router)
+api.include_router(assistant_router)
 
 
 @api.get("/health", tags=["system"])

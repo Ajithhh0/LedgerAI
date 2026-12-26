@@ -32,6 +32,11 @@ export const backupQuery = queryOptions({
   queryFn: () => unwrap(api.GET("/api/v1/backup")),
 });
 
+export const assistantQuery = queryOptions({
+  queryKey: ["ai", "status"],
+  queryFn: () => unwrap(api.GET("/api/v1/ai")),
+});
+
 export const forecastQuery = queryOptions({
   queryKey: ["ledger", "forecast"],
   queryFn: () => unwrap(api.GET("/api/v1/forecast")),

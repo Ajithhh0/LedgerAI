@@ -23,19 +23,22 @@ export default defineConfig({
     { name: "tablet", use: devices["Galaxy Tab S9"] },
     { name: "desktop", use: devices["Desktop Chrome"] },
   ],
-  webServer: SERVER ? undefined : [
-    {
-      command:
-        "uv run alembic upgrade head && uv run uvicorn budget_api.main:app --host 127.0.0.1 --port 8100",
-      cwd: "../api",
-      env: { BUDGET_DATABASE_URL: DATABASE_URL },
-      url: "http://127.0.0.1:8100/api/v1/health",
-    },
-    {
-      command: "pnpm build && pnpm start --port 3100",
-      env: { API_URL: "http://127.0.0.1:8100", NEXT_DIST_DIR: ".next-e2e" },
-      url: "http://localhost:3100/login",
-      timeout: 180_000,
-    },
-  ],
+  webServer: SERVER
+    ? undefined
+    : [
+        {
+          command:
+            "uv run alembic upgrade head && uv run uvicorn budget_api.main:app --host 127.0.0.1 --port 8100",
+          cwd: "../api",
+          // Nothing listens at the AI's address, so tests never wait for a real model.
+          env: { BUDGET_DATABASE_URL: DATABASE_URL, BUDGET_AI_URL: "http://127.0.0.1:9" },
+          url: "http://127.0.0.1:8100/api/v1/health",
+        },
+        {
+          command: "pnpm build && pnpm start --port 3100",
+          env: { API_URL: "http://127.0.0.1:8100", NEXT_DIST_DIR: ".next-e2e" },
+          url: "http://localhost:3100/login",
+          timeout: 180_000,
+        },
+      ],
 });

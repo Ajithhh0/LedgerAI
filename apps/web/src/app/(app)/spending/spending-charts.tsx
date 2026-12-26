@@ -21,6 +21,7 @@ import { currencyDigits } from "@/lib/money";
 import { categoriesQuery, meQuery, placeNamesQuery, spendingQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { Columns } from "./columns";
+import { MonthReview } from "./month-review";
 
 function Section({
   title,
@@ -220,6 +221,15 @@ export function SpendingCharts() {
             )}
           </div>
         </section>
+
+        {user?.ai_on && !category && data.spent > 0 && (
+          <MonthReview
+            month={data.month}
+            figures={JSON.stringify([data.by_category, data.previous])}
+            isNow={isNow}
+            categoryName={(id) => nameOf(id)?.name}
+          />
+        )}
 
         {data.paid_back.length > 0 && !category && (
           <Section

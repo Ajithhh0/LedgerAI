@@ -226,6 +226,42 @@
         "title": "ArchivedIn",
         "type": "object"
       },
+      "AssistantOut": {
+        "properties": {
+          "elsewhere": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The computer the model runs on, unless it's the one running the app",
+            "title": "Elsewhere"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "no_model",
+              "unreachable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "model",
+          "elsewhere"
+        ],
+        "title": "AssistantOut",
+        "type": "object"
+      },
       "BackupOut": {
         "properties": {
           "last_at": {
@@ -1142,6 +1178,101 @@
           "message"
         ],
         "title": "ErrorBody",
+        "type": "object"
+      },
+      "Fact": {
+        "description": "Something the app worked out. Only the comment comes from the AI.",
+        "properties": {
+          "amount": {
+            "description": "Spent",
+            "title": "Amount",
+            "type": "integer"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "kind": {
+            "enum": [
+              "total",
+              "category",
+              "place",
+              "over"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The budget it went over",
+            "title": "Limit"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Spent by the same day of the month before, when that's known",
+            "title": "Previous"
+          },
+          "times": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Times"
+          }
+        },
+        "required": [
+          "kind",
+          "amount"
+        ],
+        "title": "Fact",
         "type": "object"
       },
       "ForecastMonthOut": {
@@ -2266,6 +2397,17 @@
       "ProfileUpdate": {
         "description": "Fields left out stay as they are.",
         "properties": {
+          "ai_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai On"
+          },
           "currency": {
             "anyOf": [
               {
@@ -2378,6 +2520,48 @@
           "id"
         ],
         "title": "ReversalIn",
+        "type": "object"
+      },
+      "ReviewIn": {
+        "properties": {
+          "month": {
+            "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month"
+        ],
+        "title": "ReviewIn",
+        "type": "object"
+      },
+      "ReviewOut": {
+        "properties": {
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/Fact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "tip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tip"
+          }
+        },
+        "required": [
+          "facts",
+          "tip"
+        ],
+        "title": "ReviewOut",
         "type": "object"
       },
       "ScanIn": {
@@ -2518,6 +2702,45 @@
           "amount"
         ],
         "title": "Share",
+        "type": "object"
+      },
+      "ShopOut": {
+        "properties": {
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "category_id"
+        ],
+        "title": "ShopOut",
+        "type": "object"
+      },
+      "ShopsIn": {
+        "properties": {
+          "names": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Names",
+            "type": "array"
+          }
+        },
+        "required": [
+          "names"
+        ],
+        "title": "ShopsIn",
         "type": "object"
       },
       "SkipIn": {
@@ -2962,6 +3185,11 @@
       },
       "UserOut": {
         "properties": {
+          "ai_on": {
+            "description": "Whether the user wants help from the AI",
+            "title": "Ai On",
+            "type": "boolean"
+          },
           "currency": {
             "$ref": "#/components/schemas/Currency"
           },
@@ -2988,7 +3216,8 @@
           "email",
           "display_name",
           "currency",
-          "timezone"
+          "timezone",
+          "ai_on"
         ],
         "title": "UserOut",
         "type": "object"
@@ -3430,6 +3659,186 @@
         "summary": "Correct Balance",
         "tags": [
           "ledger"
+        ]
+      }
+    },
+    "/api/v1/ai": {
+      "get": {
+        "description": "Whether the AI can be used. The app works the same without it.",
+        "operationId": "get_assistant",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Get Assistant",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/ai/review": {
+      "post": {
+        "description": "What stands out in a month, with comments. Saves nothing.",
+        "operationId": "review_month",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Review Month",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/ai/shops": {
+      "post": {
+        "description": "Categories for shops, leaving out those whose name doesn't say. Saves nothing.",
+        "operationId": "suggest_categories",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShopOut"
+                  },
+                  "title": "Response Suggest Categories",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Suggest Categories",
+        "tags": [
+          "ai"
         ]
       }
     },

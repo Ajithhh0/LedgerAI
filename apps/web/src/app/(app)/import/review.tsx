@@ -2,6 +2,7 @@
 
 import type { Account, StatementLine, StatementPreview } from "@budget/api-client";
 import { useQuery } from "@tanstack/react-query";
+import { Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { CheckRow } from "@/components/choice";
@@ -15,6 +16,7 @@ import { shortDate } from "@/lib/dates";
 import { accountsQuery, categoriesQuery, peopleQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { groupLines, placeFields, suggestedPlace, type Group, type Place } from "./groups";
+import { useSuggestions } from "./suggestions";
 
 export const NEW_ACCOUNT = "new";
 
@@ -131,6 +133,10 @@ export function Review({
   const fresh = groups.filter(({ lines }) => lines[0].status === "new");
   const asks = fresh.filter(({ lines }) => lines.some((line) => !suggestedPlace(line)));
   const sorted = fresh.filter((group) => !asks.includes(group));
+  const { data: categories = [] } = useQuery(categoriesQuery);
+  const { suggested, isThinking } = useSuggestions(
+    asks.filter(({ moneyIn }) => !moneyIn).map(({ name }) => name),
+  );
   const unanswered = groups.filter(({ lines }) =>
     lines.some((line) => !skipped.has(line.index) && !placeOf(line)),
   );
@@ -196,6 +202,10 @@ export function Review({
     const inCount = lines.filter(({ index }) => !skipped.has(index)).length;
     const places = new Set(lines.map(placeOf));
     const isIn = inCount > 0;
+    const idea =
+      !moneyIn &&
+      lines.every((each) => !placeOf(each)) &&
+      categories.find(({ id }) => id === suggested.get(name));
     return (
       <li key={group.key} className="grid gap-x-6 gap-y-3 py-4 sm:grid-cols-[1fr_14rem]">
         <label className="flex cursor-pointer items-start gap-3">
@@ -232,14 +242,29 @@ export function Review({
           </p>
         )}
         {isIn && (
-          <PlaceSelect
-            id={`place-${line.index}`}
-            label={`Category for ${name}`}
-            moneyIn={moneyIn}
-            value={places.size === 1 ? placeOf(line) : undefined}
-            accounts={others}
-            onChange={(place) => choose(lines, place)}
-          />
+          <div className="space-y-2">
+            <PlaceSelect
+              id={`place-${line.index}`}
+              label={`Category for ${name}`}
+              moneyIn={moneyIn}
+              value={places.size === 1 ? placeOf(line) : undefined}
+              accounts={others}
+              onChange={(place) => choose(lines, place)}
+            />
+            {idea && (
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                className="w-full"
+                aria-label={`Use ${idea.name} for ${name}`}
+                onClick={() => choose(lines, `category:${idea.id}`)}
+              >
+                <Sparkles aria-hidden />
+                {idea.name}?
+              </Button>
+            )}
+          </div>
         )}
         {isIn && line.settles && placeOf(line).startsWith("category:") && (
           <div className="pl-8 sm:col-span-2">
@@ -350,7 +375,15 @@ export function Review({
       )}
       {section(
         "What were these for?",
-        "Nothing in the name says. Your answers are remembered for the next statement.",
+        <>
+          Your answers are remembered for the next statement.{" "}
+          <span role="status">
+            {isThinking
+              ? "The AI is looking at the names…"
+              : suggested.size > 0 &&
+                "The AI suggested some. Tap a suggestion to use it, but only if it's right."}
+          </span>
+        </>,
         asks,
       )}
       {section(

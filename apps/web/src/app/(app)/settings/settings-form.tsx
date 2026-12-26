@@ -16,6 +16,7 @@ import { api, unwrap } from "@/lib/api";
 import { accountsQuery, meQuery } from "@/lib/queries";
 import { switchSession } from "@/lib/session";
 import { timezoneOptions } from "@/lib/timezones";
+import { Assistant } from "./assistant";
 import { Backups } from "./backups";
 
 const currencyNames = new Intl.DisplayNames("en", { type: "currency" });
@@ -132,6 +133,7 @@ export function SettingsForm() {
           <Link href="/accounts">Add or edit accounts</Link>
         </Button>
       </div>
+      <Assistant key={String(user.ai_on)} on={user.ai_on} />
       <Backups timezone={user.timezone} />
       <InstallHint />
       <div className="space-y-3 border-t pt-6">

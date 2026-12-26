@@ -37,6 +37,9 @@ services:
       BUDGET_DATABASE_URL: postgresql+psycopg://budget:${DB_PASSWORD}@db:5432/budget
       BUDGET_REGISTRATION_OPEN: ${REGISTRATION_OPEN:-false}
       BUDGET_BACKUP_DIR: /backups
+      # Optional, in .env.server: the address of a computer running Ollama.
+      BUDGET_AI_URL: ${AI_URL:-}
+      BUDGET_AI_MODEL: ${AI_MODEL:-llama3.1:8b}
     volumes:
       - ./backups:/backups:ro
 

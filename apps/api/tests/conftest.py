@@ -5,6 +5,8 @@ from collections.abc import Iterator
 os.environ["BUDGET_DATABASE_URL"] = os.environ.get(
     "TEST_DATABASE_URL", "postgresql+psycopg://budget:budget@127.0.0.1:5433/budget_test"
 )
+# Nothing listens there, so tests never wait for a real model.
+os.environ["BUDGET_AI_URL"] = "http://127.0.0.1:9"
 
 import pytest
 from alembic import command

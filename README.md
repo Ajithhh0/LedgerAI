@@ -121,6 +121,23 @@ paid back by a friend lowers what you spent instead of counting as income.
 To add a bank, write a parser in `apps/api/src/budget_api/statements/parsers` and list it in
 `reader.py`. Use made-up statements in tests. Keep real ones in `private/`, which git ignores.
 
+## AI help
+
+Optional, and off until you turn it on under Settings. It uses [Ollama](https://ollama.com), so the
+model runs on your own computer and costs nothing:
+
+```sh
+ollama pull llama3.1:8b
+```
+
+- **Importing:** for shops the app can't place, it suggests a category. Nothing is used until you tap
+  it. Payment codes such as `paytm-1234567` are never asked about.
+- **Spending:** it comments on what stands out in a month. The app works out and shows every amount;
+  a comment with a figure in it is thrown away.
+
+`BUDGET_AI_MODEL` picks another model and `BUDGET_AI_URL` another computer. On a server these are
+`AI_MODEL` and `AI_URL` in `.env.server`. An 8B model needs about 6 GB of free memory.
+
 ## Layout
 
 - `apps/api`: FastAPI, SQLAlchemy, Alembic, Postgres

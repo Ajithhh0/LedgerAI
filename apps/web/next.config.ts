@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, "../.."),
   cacheComponents: true,
   partialPrefetching: true,
+  // The AI can take longer than the usual 30 seconds when its model has to load first.
+  experimental: { proxyTimeout: 60_000 },
   transpilePackages: ["@budget/api-client"],
   // The browser only ever talks to this app, so the session cookie is same-origin
   // and the backend needs no CORS.

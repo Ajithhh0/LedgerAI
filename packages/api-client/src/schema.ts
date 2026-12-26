@@ -80,6 +80,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Assistant
+         * @description Whether the AI can be used. The app works the same without it.
+         */
+        get: operations["get_assistant"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review Month
+         * @description What stands out in a month, with comments. Saves nothing.
+         */
+        post: operations["review_month"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/shops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest Categories
+         * @description Categories for shops, leaving out those whose name doesn't say. Saves nothing.
+         */
+        post: operations["suggest_categories"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -809,6 +869,21 @@ export interface components {
             /** Archived */
             archived: boolean;
         };
+        /** AssistantOut */
+        AssistantOut: {
+            /**
+             * Elsewhere
+             * @description The computer the model runs on, unless it's the one running the app
+             */
+            elsewhere: string | null;
+            /** Model */
+            model: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "no_model" | "unreachable";
+        };
         /** BackupOut */
         BackupOut: {
             /** Last At */
@@ -1261,6 +1336,40 @@ export interface components {
             code: string;
             /** Message */
             message: string;
+        };
+        /**
+         * Fact
+         * @description Something the app worked out. Only the comment comes from the AI.
+         */
+        Fact: {
+            /**
+             * Amount
+             * @description Spent
+             */
+            amount: number;
+            /** Category Id */
+            category_id?: string | null;
+            /** Comment */
+            comment?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "total" | "category" | "place" | "over";
+            /**
+             * Limit
+             * @description The budget it went over
+             */
+            limit?: number | null;
+            /** Place */
+            place?: string | null;
+            /**
+             * Previous
+             * @description Spent by the same day of the month before, when that's known
+             */
+            previous?: number | null;
+            /** Times */
+            times?: number | null;
         };
         /**
          * ForecastMonthOut
@@ -1756,6 +1865,8 @@ export interface components {
          * @description Fields left out stay as they are.
          */
         ProfileUpdate: {
+            /** Ai On */
+            ai_on?: boolean | null;
             currency?: components["schemas"]["Currency"] | null;
             /** Display Name */
             display_name?: string | null;
@@ -1800,6 +1911,18 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /** ReviewIn */
+        ReviewIn: {
+            /** Month */
+            month: string;
+        };
+        /** ReviewOut */
+        ReviewOut: {
+            /** Facts */
+            facts: components["schemas"]["Fact"][];
+            /** Tip */
+            tip: string | null;
         };
         /** ScanIn */
         ScanIn: {
@@ -1866,6 +1989,21 @@ export interface components {
              * Format: uuid
              */
             person_id: string;
+        };
+        /** ShopOut */
+        ShopOut: {
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /** Name */
+            name: string;
+        };
+        /** ShopsIn */
+        ShopsIn: {
+            /** Names */
+            names: string[];
         };
         /** SkipIn */
         SkipIn: {
@@ -2065,6 +2203,11 @@ export interface components {
         };
         /** UserOut */
         UserOut: {
+            /**
+             * Ai On
+             * @description Whether the user wants help from the AI
+             */
+            ai_on: boolean;
             currency: components["schemas"]["Currency"];
             /** Display Name */
             display_name: string;
@@ -2407,6 +2550,155 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_assistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    review_month: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    suggest_categories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -4180,12 +4472,14 @@ type ReadonlyArray<T> = [
 ] extends [
     unknown[]
 ] ? Readonly<Exclude<T, undefined>> : Readonly<Exclude<T, undefined>[]>;
+export const assistantOutStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantOut"]["status"]> = ["ready", "no_model", "unreachable"];
 export const categoryOutKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CategoryOut"]["kind"]> = ["expense", "income"];
 export const commitmentDetailsEvery_monthsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommitmentDetails"]["every_months"]> = [1, 2, 3, 6, 12];
 export const commitmentInEvery_monthsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommitmentIn"]["every_months"]> = [1, 2, 3, 6, 12];
 export const commitmentKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommitmentKind"]> = ["bill", "emi", "income"];
 export const commitmentOutEvery_monthsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommitmentOut"]["every_months"]> = [1, 2, 3, 6, 12];
 export const currencyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Currency"]> = ["INR", "USD", "EUR", "GBP", "AED", "SAR", "QAR", "OMR", "KWD", "BHD", "SGD", "MYR", "AUD", "NZD", "CAD", "CHF", "JPY", "LKR", "NPR", "BDT"];
+export const factKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Fact"]["kind"]> = ["total", "category", "place", "over"];
 export const limitOutLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LimitOut"]["level"]> = ["ok", "watch", "warning", "over"];
 export const lineKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LineKind"]> = ["spent", "fee", "credit", "payment"];
 export const lineOutStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LineOut"]["status"]> = ["new", "imported", "entered"];

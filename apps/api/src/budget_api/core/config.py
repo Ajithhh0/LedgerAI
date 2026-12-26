@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     session_days: int = 30
     login_max_failures: int = 8
     login_window_minutes: int = 15
+    ai_url: str = "http://127.0.0.1:11434"  # Ollama
+    ai_model: str = "llama3.1:8b"
 
 
 @lru_cache
