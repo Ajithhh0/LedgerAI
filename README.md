@@ -58,6 +58,9 @@ memory when idle; building it needs more.
 ./server.sh restore <file>   # bring data over: put a backup in backups/ first
 ```
 
+Is the server too small to build it? Build it on your own computer and send it over, first time and
+for every update: `./deploy.sh ubuntu@<address>`. A server with 1 GB of memory can run it.
+
 The first start makes `.env.server` with a new database password. Everything restarts by itself
 after a crash or a reboot. Backups are made daily and before each start, in `backups/`.
 

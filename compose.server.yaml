@@ -27,6 +27,8 @@ services:
 
   api:
     <<: *service
+    image: ledgerai-api
+    pull_policy: never # made here, or sent by deploy.sh
     build: { context: ., dockerfile: apps/api/Dockerfile }
     cap_drop: [ALL]
     depends_on:
@@ -40,6 +42,8 @@ services:
 
   web:
     <<: *service
+    image: ledgerai-web
+    pull_policy: never
     build: { context: ., dockerfile: apps/web/Dockerfile }
     cap_drop: [ALL]
     depends_on:

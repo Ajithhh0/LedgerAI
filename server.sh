@@ -5,6 +5,12 @@ cd "$(dirname "$0")"
 
 compose() { docker compose -f compose.server.yaml --env-file .env.server "$@"; }
 
+build() {
+  [ -d apps ] || return 0 # deploy.sh sent it already built
+  echo "Building. The first time takes a few minutes."
+  compose build --quiet
+}
+
 settings() {
   mkdir -p backups && chmod 755 backups
   [ -f .env.server ] && return
@@ -25,8 +31,7 @@ settings() {
 case "${1:-}" in
   start)
     settings
-    echo "Building. The first time takes a few minutes."
-    compose build --quiet
+    build
     compose up -d --wait db backup
     # Before a new version changes anything.
     compose exec -T backup sh /backup.sh now
@@ -42,8 +47,7 @@ case "${1:-}" in
     settings
     [ -n "${2:-}" ] || { ls -1r backups; echo "Which one? ./server.sh restore <file>"; exit 1; }
     [ -f "backups/$2" ] || { echo "There is no backups/$2"; exit 1; }
-    echo "Building. The first time takes a few minutes."
-    compose build --quiet
+    build
     compose stop web api
     compose up -d --wait db backup
     compose exec -T backup sh /backup.sh restore "$2"
