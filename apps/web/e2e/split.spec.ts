@@ -15,7 +15,6 @@ async function addPerson(page: Page, name: string) {
 }
 
 test("a scanned bill is split by who had what", async ({ page }) => {
-  test.skip(process.platform !== "darwin", "scanning uses macOS");
   test.setTimeout(90_000);
   await register(page);
   await addAccount(page, "Bank account", "Federal Bank", "10000");

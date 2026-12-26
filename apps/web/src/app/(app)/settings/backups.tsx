@@ -19,10 +19,10 @@ export function Backups({ timezone }: { timezone: string }) {
         {at && day
           ? `Last backed up: ${dayLabel(day, today)}, ${timeIn(at, timezone)}.`
           : "Nothing is backed up yet."}
-        {late && " Restart the app with pnpm phone, and look for a message about backups."}
+        {late && " Start the app again where it runs, and look for a message about backups."}
       </p>
       <p className="max-w-prose text-sm text-muted-foreground">
-        Made every day on the computer that runs the app, in the budget-planner-backups folder.
+        Made every day on the computer or server that runs the app.
       </p>
     </div>
   );

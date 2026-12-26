@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
 const apiUrl = process.env.API_URL ?? "http://127.0.0.1:8000";
@@ -5,6 +6,9 @@ const apiUrl = process.env.API_URL ?? "http://127.0.0.1:8000";
 const nextConfig: NextConfig = {
   // Browser tests build elsewhere, so they never disturb the app that is running.
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
+  // The server image takes only the files the app needs, from anywhere in this repository.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
+  outputFileTracingRoot: path.join(__dirname, "../.."),
   cacheComponents: true,
   partialPrefetching: true,
   transpilePackages: ["@budget/api-client"],

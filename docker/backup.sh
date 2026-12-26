@@ -33,14 +33,14 @@ make() {
 
 restore() {
   if [ -z "${1:-}" ] || [ ! -f "$(basename "$1")" ]; then
-    echo "Which one? For example: pnpm db:restore $(files | head -n 1)"
+    echo "Which one? Add its name, for example: $(files | head -n 1)"
     ls -r | grep '\.dump$' || echo "There are no backups yet."
     return 1
   fi
   file=$(basename "$1")
   busy="SELECT count(*) FROM pg_stat_activity WHERE datname = '$PGDATABASE'"
   if [ "$(psql -d postgres -Atc "$busy")" != 0 ]; then
-    echo "Stop the app first (Ctrl+C where it runs), then try again."
+    echo "Stop the app first, then try again."
     return 1
   fi
   echo "Saving what is there now, in case you want it back."
@@ -57,7 +57,7 @@ restore() {
     -c "ALTER DATABASE \"$PGDATABASE\" RENAME TO \"${PGDATABASE}_replaced\"" \
     -c "ALTER DATABASE \"${PGDATABASE}_restoring\" RENAME TO \"$PGDATABASE\""
   dropdb "${PGDATABASE}_replaced"
-  echo "Restored $file. Start the app again with: pnpm phone"
+  echo "Restored $file. The app can be started again."
 }
 
 case "${1:-}" in

@@ -46,6 +46,28 @@ pnpm db:restore <file>         # go back to one; stop the app first
 Restoring saves the current data first. Set `BUDGET_BACKUP_DIR` in your shell to use another folder.
 The files aren't encrypted, and they are on the same computer, so keep a copy somewhere else too.
 
+## Run it on a server
+
+This keeps the app on without your computer. Any Linux server with
+[Docker](https://docs.docker.com/engine/install/) will do. Running it takes about 200 MB of
+memory when idle; building it needs more.
+
+```sh
+./server.sh start            # build and start everything; run it again after an update
+./server.sh status           # or: logs, stop, backup, reset-password
+./server.sh restore <file>   # bring data over: put a backup in backups/ first
+```
+
+The first start makes `.env.server` with a new database password. Everything restarts by itself
+after a crash or a reboot. Backups are made daily and before each start, in `backups/`.
+
+New accounts are off. To make yours, set `REGISTRATION_OPEN=true` in `.env.server`, start again,
+sign up, then set it back to `false` and start once more.
+
+The app listens only on the server itself. To open it on your phone without a VPN, install Tailscale
+on the server and run `sudo tailscale funnel --bg 3000`, which gives it a public HTTPS address.
+Anyone can then reach the sign-in page, so use a long password that you use nowhere else.
+
 ## How money is stored
 
 - Every entry is double-entry and adds up to zero, so paying a card bill is never counted as
@@ -74,8 +96,9 @@ discounts are shared in proportion. Only your own part counts as spending, and w
 is held back from what's safe to spend. Payments already in your entries can be split instead of
 added again, and lines on a bank statement can settle up with someone.
 
-Bills are read by macOS on the computer running the server. Photos aren't stored or sent anywhere.
-On other systems, bills are entered by hand.
+Bills are read on the computer running the server: by macOS on a Mac, by Tesseract elsewhere
+(`apt install tesseract-ocr`; the server package includes it). Photos aren't stored or sent anywhere.
+If the prices read don't come to the printed total, the app says so.
 
 ## Seeing where money goes
 

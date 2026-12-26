@@ -1,0 +1,19 @@
+# Only code goes into the images. Never statements, passwords, backups or history.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps
+!packages
+**/node_modules
+**/.next
+**/.next-e2e
+**/.venv
+**/__pycache__
+**/.*_cache
+**/.env*
+**/*.dump
+apps/web/e2e
+apps/web/test-results
+apps/web/playwright-report
+apps/api/tests

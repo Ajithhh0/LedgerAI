@@ -1,13 +1,14 @@
-import sys
 from base64 import b64encode
 from datetime import date
+from io import BytesIO
 
 import pytest
 from book import TODAY, Book, days
+from PIL import Image
 from sample_bill import ROWS, draw_bill
 
 from budget_api.bills.parse import Item, parse_bill
-from budget_api.bills.text import Word
+from budget_api.bills.text import Word, can_scan, clean, tilt_of, words_from_tsv
 
 ON = date(2026, 12, 25)
 
@@ -71,7 +72,7 @@ def test_a_misread_price_is_noticed() -> None:
     assert parse_bill(words("Cafe", "Date 01/01/2019"), ON, 100).billed_on is None
 
 
-@pytest.mark.skipif(sys.platform != "darwin", reason="scanning uses macOS")
+@pytest.mark.skipif(not can_scan(), reason="nothing here can read photos")
 def test_scanning_a_photo(book: Book) -> None:
     response = book.post("/bills/scan", {"photo": b64encode(draw_bill(TODAY - days(2))).decode()})
     assert response.status_code == 200, response.text
@@ -86,3 +87,26 @@ def test_scanning_a_photo(book: Book) -> None:
 @pytest.fixture
 def book() -> Book:
     return Book()
+
+
+def test_tesseract_words_show_the_tilt() -> None:
+    head = "level page_num block_num par_num line_num word_num left top width height conf text"
+    boxes = [
+        "4 1 1 1 1 0 50 40 800 50 -1 ",
+        "5 1 1 1 1 1 50 40 100 24 96 Paneer",
+        "5 1 1 1 1 2 170 44 90 24 93 Tikka",
+        "5 1 1 1 1 3 700 60 100 24 91 280.00",
+        "5 1 2 1 1 1 20 400 8 8 4 ~",
+    ]
+    table = "\n".join("\t".join(row.split(" ")) for row in [head, *boxes])
+    words = words_from_tsv(table)
+    assert [word.text for word in words] == ["Paneer", "Tikka", "280.00"]
+    assert all(word.slope == pytest.approx(0.03, abs=0.004) for word in words)
+    assert parse_bill(words, ON, 100).items == [Item("Paneer Tikka", 280_00)]
+
+
+@pytest.mark.parametrize("tilt", [-8.0, -1.5, 0.0, 4.0])
+def test_finding_the_tilt_of_a_photo(tilt: float) -> None:
+    photo = Image.open(BytesIO(draw_bill(ON, tilt)))
+    assert tilt_of(photo) == pytest.approx(-tilt, abs=0.5)
+    assert tilt_of(clean(photo)) == pytest.approx(0, abs=0.5)
